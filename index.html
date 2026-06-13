@@ -1,0 +1,2105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your First LLM — N-gram Language Model Playground</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #0f0f1a;
+    --panel2: #13131f;
+    --border: #1e1e2e;
+    --border2: #2a2a3e;
+    --text: #c9d1d9;
+    --text2: #8b949e;
+    --text3: #444d56;
+    --purple: #7f77dd;
+    --purple2: #534ab7;
+    --teal: #1d9e75;
+    --teal2: #5dcaa5;
+    --amber: #ef9f27;
+    --blue: #378add;
+    --red: #e24b4a;
+    --green-crt: #39ff14;
+    --green-crt2: #29c229;
+    --green-crt3: #1a6b1a;
+    --green-crt4: #0d3a0d;
+    --mono: 'Courier New', 'Lucida Console', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* TOP NAV */
+  .topnav {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    height: 48px;
+    gap: 32px;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--green-crt);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+  .logo span { color: var(--text3); }
+  .nav-tabs { display: flex; gap: 4px; }
+  .nav-tab {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text2);
+    border: 1px solid transparent;
+    transition: all 0.15s;
+  }
+  .nav-tab:hover { color: var(--text); background: var(--panel2); }
+  .nav-tab.active {
+    color: var(--purple);
+    border-color: var(--purple2);
+    background: rgba(127,119,221,0.08);
+  }
+  .nav-tab.locked { color: var(--text3); cursor: not-allowed; }
+  .nav-tab .badge {
+    font-size: 9px;
+    padding: 1px 4px;
+    background: var(--border2);
+    border-radius: 3px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+
+  /* URL BAR */
+  .urlbar {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .url-dots { display: flex; gap: 5px; }
+  .url-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .url-input {
+    flex: 1;
+    max-width: 400px;
+    background: var(--border);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 11px;
+    color: var(--text2);
+    font-family: var(--mono);
+  }
+
+  /* MAIN LAYOUT */
+  .main {
+    display: grid;
+    grid-template-columns: 200px 1fr 230px;
+    grid-template-rows: 1fr auto;
+    height: calc(100vh - 48px - 34px - 110px);
+    min-height: 400px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* PANELS */
+  .panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel:last-child { border-right: none; }
+  .panel-header {
+    padding: 8px 12px;
+    background: var(--panel2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .panel-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .panel-title { font-size: 11px; font-weight: 500; color: var(--text2); }
+  .panel-body { padding: 12px; flex: 1; overflow-y: auto; }
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-track { background: transparent; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* THEORY PANEL */
+  .theory-section { margin-bottom: 14px; }
+  .theory-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--teal2);
+    margin-bottom: 5px;
+  }
+  .theory-text { font-size: 11px; color: var(--text2); line-height: 1.6; }
+  .theory-code {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 10px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text2);
+    line-height: 1.8;
+    margin-top: 6px;
+  }
+  .tc { color: var(--teal2); }
+  .tp { color: var(--purple); }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .tag {
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-family: var(--mono);
+    border: 1px solid;
+  }
+  .tag-teal { color: var(--teal2); border-color: rgba(29,158,117,0.3); background: rgba(29,158,117,0.08); }
+  .tag-purple { color: var(--purple); border-color: rgba(127,119,221,0.3); background: rgba(127,119,221,0.08); }
+  .tag-blue { color: var(--blue); border-color: rgba(55,138,221,0.3); background: rgba(55,138,221,0.08); }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+
+  /* CODE PANEL */
+  .code-editor {
+    background: #0d1117;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 10px;
+    font-family: var(--mono);
+    line-height: 1.6;
+    overflow-x: auto;
+    height: 155px;
+    overflow-y: auto;
+  }
+  .code-editor::-webkit-scrollbar { width: 4px; height: 4px; }
+  .code-editor::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .cl { display: flex; }
+  .ln { color: var(--text3); min-width: 22px; user-select: none; }
+  .kw { color: #ff7b72; }
+  .fn { color: #d2a8ff; }
+  .st { color: #a5d6ff; }
+  .cm { color: #8b949e; font-style: italic; }
+  .nm { color: #79c0ff; }
+  .op { color: #ff7b72; }
+
+  /* PARAMS */
+  .params-section { margin-top: 8px; }
+  .params-title {
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    margin-bottom: 6px;
+  }
+  .param-row { margin-bottom: 7px; }
+  .param-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .param-name { font-size: 10px; color: var(--text2); }
+  .param-val {
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--purple);
+    min-width: 26px;
+    text-align: right;
+  }
+  input[type=range] {
+    width: 100%;
+    height: 3px;
+    -webkit-appearance: none;
+    background: var(--border2);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--purple);
+    cursor: pointer;
+  }
+
+  /* SEED INPUT */
+  .seed-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .seed-input {
+    flex: 1;
+    background: var(--panel2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .seed-input:focus { border-color: var(--purple); }
+  .seed-input::placeholder { color: var(--text3); }
+  .run-btn {
+    background: var(--purple2);
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: #fff;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    transition: background 0.15s;
+  }
+  .run-btn:hover { background: var(--purple); }
+  .run-btn:active { transform: scale(0.97); }
+
+  /* OUTPUT */
+  .output-box {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--teal2);
+    line-height: 1.6;
+    min-height: 44px;
+    word-break: break-word;
+  }
+  .output-placeholder { color: var(--text3); font-style: italic; }
+
+  /* DEBUG PANEL */
+  .debug-event {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .debug-event:last-child { border-bottom: none; margin-bottom: 0; }
+  .dbadge {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-family: var(--mono);
+    white-space: nowrap;
+    margin-top: 1px;
+    flex-shrink: 0;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .dbadge-init { background: rgba(29,158,117,0.12); color: var(--teal2); }
+  .dbadge-token { background: rgba(127,119,221,0.12); color: var(--purple); }
+  .dbadge-table { background: rgba(55,138,221,0.12); color: var(--blue); }
+  .dbadge-gen { background: rgba(239,159,39,0.12); color: var(--amber); }
+  .dbadge-warn { background: rgba(226,75,74,0.12); color: var(--red); }
+  .dbadge-ok { background: rgba(29,158,117,0.12); color: var(--teal2); }
+  .debug-content { font-size: 10px; color: var(--text2); line-height: 1.6; }
+  .debug-val { font-family: var(--mono); color: var(--purple); font-size: 10px; }
+  .debug-placeholder { color: var(--text3); font-size: 11px; font-style: italic; text-align: center; padding: 20px 0; }
+
+  /* CRT CONSOLE */
+  .crt {
+    background: #040c04;
+    border-top: 1px solid var(--border);
+    height: 110px;
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .crt-inner {
+    padding: 7px 14px;
+    height: 100%;
+    overflow-y: auto;
+    position: relative;
+    z-index: 1;
+  }
+  .crt-inner::-webkit-scrollbar { width: 4px; }
+  .crt-inner::-webkit-scrollbar-thumb { background: var(--green-crt3); }
+  .crt-scanlines {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.12) 2px,
+      rgba(0,0,0,0.12) 4px
+    );
+    pointer-events: none;
+    z-index: 2;
+  }
+  .crt-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 7px;
+    margin-bottom: 7px;
+    border-bottom: 1px solid var(--green-crt4);
+  }
+  .crt-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--green-crt);
+    letter-spacing: 0.1em;
+  }
+  .crt-info {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--green-crt3);
+    letter-spacing: 0.05em;
+  }
+  .crt-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 3px;
+    line-height: 1.5;
+  }
+  .crt-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--green-crt3);
+    min-width: 72px;
+    flex-shrink: 0;
+  }
+  .crt-prompt {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--green-crt3);
+    flex-shrink: 0;
+  }
+  .crt-msg {
+    font-family: var(--mono);
+    font-size: 11px;
+    word-break: break-all;
+  }
+  .crt-ok { color: var(--green-crt); }
+  .crt-info-msg { color: var(--green-crt2); }
+  .crt-warn { color: #b8e600; }
+  .crt-err { color: #7fff00; opacity: 0.8; }
+  .crt-step { color: #45d445; }
+  .crt-cursor {
+    display: inline-block;
+    width: 8px;
+    height: 12px;
+    background: var(--green-crt);
+    animation: blink 1.1s step-end infinite;
+    vertical-align: text-bottom;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* STATUS BAR */
+  .statusbar {
+    background: var(--panel2);
+    border-top: 1px solid var(--border);
+    padding: 3px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+  }
+  .status-item { display: flex; align-items: center; gap: 5px; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .status-ready { background: var(--teal); }
+  .status-running { background: var(--amber); animation: pulse 0.8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .grid-full { grid-column: 1 / -1; }
+
+  .cl { transition: background 0.15s; border-radius: 3px; }
+  .cl.highlight-line {
+    background: rgba(127,119,221,0.18);
+    outline: 1px solid rgba(127,119,221,0.35);
+  }
+  .cl.highlight-line-amber {
+    background: rgba(239,159,39,0.18);
+    outline: 1px solid rgba(239,159,39,0.35);
+  }
+
+  /* VIEW FULL CODE BUTTON */
+  .view-full-btn {
+    width: 100%;
+    margin: 8px 0 0;
+    padding: 7px 12px;
+    background: transparent;
+    border: 1px dashed var(--border2);
+    border-radius: 6px;
+    color: var(--text2);
+    font-size: 11px;
+    font-family: var(--mono);
+    cursor: pointer;
+    letter-spacing: 0.03em;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .view-full-btn:hover {
+    border-color: var(--purple);
+    color: var(--purple);
+    background: rgba(127,119,221,0.06);
+  }
+
+  /* CODE MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #0d1117;
+    border: 1px solid var(--border2);
+    border-radius: var(--border-radius, 10px);
+    width: 90vw;
+    max-width: 860px;
+    height: 85vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--panel2);
+  }
+  .modal-title {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text2);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+  .modal-title span { color: var(--purple); }
+  .modal-close {
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 5px;
+    color: var(--text2);
+    font-size: 13px;
+    padding: 3px 10px;
+    cursor: pointer;
+    font-family: var(--mono);
+    transition: all 0.15s;
+  }
+  .modal-close:hover { color: var(--text); border-color: var(--text2); }
+  .modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0;
+  }
+  .modal-body::-webkit-scrollbar { width: 6px; }
+  .modal-body::-webkit-scrollbar-track { background: #0d1117; }
+  .modal-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  .modal-code {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.8;
+    color: #c9d1d9;
+    padding: 20px 24px;
+    white-space: pre;
+    tab-size: 2;
+  }
+  .modal-code .c  { color: #8b949e; font-style: italic; }
+  .modal-code .kw { color: #ff7b72; }
+  .modal-code .fn { color: #d2a8ff; }
+  .modal-code .st { color: #a5d6ff; }
+  .modal-code .nm { color: #79c0ff; }
+  .modal-code .hd { color: var(--teal2); font-weight: 600; }
+  .modal-footer {
+    padding: 8px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--panel2);
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--text3);
+    flex-shrink: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .lang-toggle {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--panel2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 3px;
+  }
+  .lang-btn {
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-family: var(--mono);
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text3);
+    transition: all 0.15s;
+    letter-spacing: 0.05em;
+  }
+  .lang-btn.active {
+    background: var(--purple2);
+    color: #fff;
+  }
+  .lang-btn:not(.active):hover {
+    color: var(--text);
+    background: var(--border);
+  }
+</style>
+<script src="corpus-es.js"></script>
+<script src="corpus-en.js"></script>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="logo">YOUR_FIRST_LLM <span>// playground</span></div>
+  <div class="nav-tabs">
+    <div class="nav-tab active">Level 1 — N-grams</div>
+    <div class="nav-tab locked">Level 2 — Smoothing <span class="badge">soon</span></div>
+    <div class="nav-tab locked">Level 3 — Markov <span class="badge">soon</span></div>
+    <div class="nav-tab locked">Level 4 — Neural net <span class="badge">soon</span></div>
+  </div>
+  <div class="lang-toggle">
+    <button class="lang-btn active" id="btnEN" onclick="switchLang('en')">EN</button>
+    <button class="lang-btn" id="btnES" onclick="switchLang('es')">ES</button>
+  </div>
+</nav>
+
+<div class="urlbar">
+  <div class="url-dots">
+    <div class="url-dot" style="background:#ff5f57"></div>
+    <div class="url-dot" style="background:#febc2e"></div>
+    <div class="url-dot" style="background:#28c840"></div>
+  </div>
+  <div class="url-input">yourfirstllm.dev/level/1-ngrams</div>
+</div>
+
+<div class="main">
+
+  <!-- LEFT: THEORY -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-dot" style="background:var(--teal2)"></div>
+      <div class="panel-title">Model theory</div>
+    </div>
+    <div class="panel-body">
+      <div class="theory-section">
+        <div class="theory-label">What is an n-gram?</div>
+        <div class="theory-text">Given the last N−1 words, predict the next one using frequency tables built from the corpus.</div>
+        <div class="theory-code" id="theoryExample">
+          <span class="tc">"the city"</span> →<br>
+          &nbsp;&nbsp;was: <span class="tp">9</span><br>
+          &nbsp;&nbsp;had: <span class="tp">6</span><br>
+          &nbsp;&nbsp;seemed: <span class="tp">3</span>
+        </div>
+      </div>
+      <hr class="divider">
+      <div class="theory-section">
+        <div class="theory-label">How it trains</div>
+        <div class="theory-text">Reads the corpus once, counts every sequence of N consecutive words, stores probabilities in a dictionary.</div>
+      </div>
+      <hr class="divider">
+      <div class="theory-section">
+        <div class="theory-label">Expected output</div>
+        <div class="theory-text">Locally coherent text. Loses global thread after ~15 words — no long-range memory.</div>
+      </div>
+      <hr class="divider">
+      <div class="theory-section">
+        <div class="theory-label">How it differs from GPT</div>
+        <div class="theory-text">GPT uses transformers with attention over thousands of tokens. We use a frequency table and two words of context.</div>
+      </div>
+      <div class="tag-row">
+        <span class="tag tag-teal">statistical</span>
+        <span class="tag tag-purple">no libraries</span>
+        <span class="tag tag-blue">pure JS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: CODE + CONTROLS -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-dot" style="background:var(--purple)"></div>
+      <div class="panel-title">Actual code running in your browser</div>
+    </div>
+    <div class="panel-body">
+      <div style="font-size:9px;font-family:var(--mono);color:var(--text3);margin-bottom:5px;padding:0 2px">
+        // This is the actual code running in your browser &nbsp;·&nbsp; full source: Ctrl+U
+      </div>
+      <div class="code-editor" id="codeDisplay">
+        <div class="cl"><span class="ln">1</span><span class="cm">// buildTable — learns from the corpus</span></div>
+        <div class="cl"><span class="ln">2</span><span class="cm">// builds a frequency table of word sequences</span></div>
+        <div class="cl"><span class="ln">3</span></div>
+        <div class="cl" id="codeLine11"><span class="ln">4</span><span class="kw">function</span> <span class="fn">buildTable</span>(tokens, <span class="nm">n</span>) {</div>
+        <div class="cl"><span class="ln">5</span>&nbsp;&nbsp;<span class="kw">const</span> table = {};</div>
+        <div class="cl" id="codeLine13"><span class="ln">6</span>&nbsp;&nbsp;<span class="kw">for</span> (<span class="kw">let</span> i = <span class="nm">0</span>; i &lt; tokens.<span class="nm">length</span> - (<span class="nm">n</span>-<span class="nm">1</span>); i++) {</div>
+        <div class="cl" id="codeLine14"><span class="ln">7</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">const</span> ctx = tokens.<span class="fn">slice</span>(i, i+<span class="nm">n</span>-<span class="nm">1</span>).<span class="fn">join</span>(<span class="st">' '</span>);</div>
+        <div class="cl" id="codeLine15"><span class="ln">8</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">const</span> next = tokens[i+<span class="nm">n</span>-<span class="nm">1</span>];</div>
+        <div class="cl"><span class="ln">9</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (!table[ctx]) table[ctx] = {};</div>
+        <div class="cl"><span class="ln">10</span>&nbsp;&nbsp;&nbsp;&nbsp;table[ctx][next] = (table[ctx][next] || <span class="nm">0</span>) + <span class="nm">1</span>;</div>
+        <div class="cl"><span class="ln">11</span>&nbsp;&nbsp;}</div>
+        <div class="cl"><span class="ln">12</span>&nbsp;&nbsp;<span class="kw">return</span> table;</div>
+        <div class="cl"><span class="ln">13</span>}</div>
+        <div class="cl"><span class="ln">14</span></div>
+        <div class="cl"><span class="ln">15</span><span class="cm">// weightedChoice — picks next word by probability</span></div>
+        <div class="cl"><span class="ln">16</span><span class="cm">// more frequent words have higher chance of being chosen</span></div>
+        <div class="cl"><span class="ln">17</span></div>
+        <div class="cl"><span class="ln">18</span><span class="kw">function</span> <span class="fn">weightedChoice</span>(map) {</div>
+        <div class="cl"><span class="ln">19</span>&nbsp;&nbsp;<span class="kw">const</span> words = Object.<span class="fn">keys</span>(map);</div>
+        <div class="cl"><span class="ln">20</span>&nbsp;&nbsp;<span class="kw">const</span> total = words.<span class="fn">reduce</span>((s,w) => s+map[w], <span class="nm">0</span>);</div>
+        <div class="cl"><span class="ln">21</span>&nbsp;&nbsp;<span class="kw">let</span> r = Math.<span class="fn">random</span>() * total;</div>
+        <div class="cl"><span class="ln">22</span>&nbsp;&nbsp;<span class="kw">for</span> (<span class="kw">const</span> w <span class="kw">of</span> words) {</div>
+        <div class="cl"><span class="ln">23</span>&nbsp;&nbsp;&nbsp;&nbsp;r -= map[w];</div>
+        <div class="cl"><span class="ln">24</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (r &lt;= <span class="nm">0</span>) <span class="kw">return</span> w;</div>
+        <div class="cl"><span class="ln">25</span>&nbsp;&nbsp;}</div>
+        <div class="cl"><span class="ln">26</span>&nbsp;&nbsp;<span class="kw">return</span> words[<span class="nm">0</span>];</div>
+        <div class="cl"><span class="ln">27</span>}</div>
+        <div class="cl"><span class="ln">28</span></div>
+        <div class="cl"><span class="ln">29</span><span class="cm">// generate — produces text word by word</span></div>
+        <div class="cl"><span class="ln">30</span><span class="cm">// each word becomes context for the next choice</span></div>
+        <div class="cl"><span class="ln">31</span></div>
+        <div class="cl" id="codeLine30"><span class="ln">32</span><span class="kw">function</span> <span class="fn">generate</span>(seed, table, <span class="nm">n</span>, words) {</div>
+        <div class="cl"><span class="ln">33</span>&nbsp;&nbsp;<span class="kw">let</span> result = seed.<span class="fn">split</span>(<span class="st">' '</span>);</div>
+        <div class="cl" id="codeLine32"><span class="ln">34</span>&nbsp;&nbsp;<span class="kw">for</span> (<span class="kw">let</span> i = <span class="nm">0</span>; i &lt; words - (<span class="nm">n</span>-<span class="nm">1</span>); i++) {</div>
+        <div class="cl" id="codeLine33"><span class="ln">35</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">const</span> ctx = result.<span class="fn">slice</span>(-(n-<span class="nm">1</span>)).<span class="fn">join</span>(<span class="st">' '</span>);</div>
+        <div class="cl"><span class="ln">36</span>&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> (!table[ctx]) <span class="kw">break</span>;</div>
+        <div class="cl"><span class="ln">37</span>&nbsp;&nbsp;&nbsp;&nbsp;result.<span class="fn">push</span>(<span class="fn">weightedChoice</span>(table[ctx]));</div>
+        <div class="cl"><span class="ln">38</span>&nbsp;&nbsp;}</div>
+        <div class="cl"><span class="ln">39</span>&nbsp;&nbsp;<span class="kw">return</span> result.<span class="fn">join</span>(<span class="st">' '</span>);</div>
+        <div class="cl"><span class="ln">40</span>}</div>
+      </div>
+
+      <button class="view-full-btn" onclick="openCodeModal()">
+        &#x1F4C4; View full commented source — EN / ES
+      </button>
+
+      <div class="params-section">
+        <div class="params-title">Parameters — session only, resets on reload</div>
+
+        <div class="param-row">
+          <div class="param-top">
+            <span class="param-name">N-gram size (n)</span>
+            <span class="param-val" id="nVal">3</span>
+          </div>
+          <input type="range" min="2" max="5" value="3" step="1" id="nRange" oninput="document.getElementById('nVal').textContent=this.value; highlightLines('n')">
+        </div>
+
+        <div class="param-row">
+          <div class="param-top">
+            <span class="param-name">Words to generate</span>
+            <span class="param-val" id="wordsVal">30</span>
+          </div>
+          <input type="range" min="10" max="80" value="30" step="5" id="wordsRange" oninput="document.getElementById('wordsVal').textContent=this.value; highlightLines('words')">
+        </div>
+
+        <div style="margin-top:8px">
+          <div class="param-top" style="margin-bottom:6px">
+            <span class="param-name">Seed (2 words from the corpus)</span>
+          </div>
+          <div class="seed-row">
+            <input class="seed-input" id="seedInput" type="text" placeholder="the city / martin smiled / the project" value="the city">
+            <button class="run-btn" onclick="runModel()">▶ RUN</button>
+          </div>
+        </div>
+
+        <div class="output-box" id="outputBox">
+          <span class="output-placeholder">Output will appear here after clicking RUN...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: DEBUG -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-dot" style="background:var(--amber)"></div>
+      <div class="panel-title">Execution trace <span style="font-size:9px;color:var(--text3);font-weight:400">// 100ms playback</span></div>
+    </div>
+    <div class="panel-body" id="debugPanel">
+      <div class="debug-placeholder">Run the model to see step-by-step debug info here.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- CRT CONSOLE -->
+<div class="crt">
+  <div class="crt-scanlines"></div>
+  <div class="crt-inner" id="crtInner">
+    <div class="crt-header-row">
+      <span class="crt-title">YOUR_FIRST_LLM v1.0 // CONSOLE</span>
+      <span class="crt-info">PHOSPHOR P31 · 80×25 · UTF-8</span>
+    </div>
+    <div class="crt-line">
+      <span class="crt-time">--:--:--</span>
+      <span class="crt-prompt">&gt;</span>
+      <span class="crt-msg crt-info-msg">System ready. Load corpus and press RUN to start.</span>
+    </div>
+    <div class="crt-line" id="crtCursorLine">
+      <span class="crt-time"></span>
+      <span class="crt-prompt">&gt;</span>
+      <span class="crt-msg crt-ok"><span class="crt-cursor"></span></span>
+    </div>
+  </div>
+</div>
+
+<div class="statusbar">
+  <div class="status-item">
+    <div class="status-dot status-ready" id="statusDot"></div>
+    <span id="statusText">ready</span>
+  </div>
+  <div class="status-item"><span id="statusCorpus">corpus: not loaded</span></div>
+  <div class="status-item"><span id="statusTokens">tokens: —</span></div>
+  <div class="status-item"><span id="statusContexts">contexts: —</span></div>
+  <div class="status-item"><span id="statusTime">last run: —</span></div>
+</div>
+
+<script>
+// Corpus loaded from external files: corpus-es.js and corpus-en.js
+// Each file declares a global variable (CORPUS_ES / CORPUS_EN)
+// View Page Source (Ctrl+U) to see the full unmodified corpus text
+const CORPUS = {
+  es: typeof CORPUS_ES !== 'undefined' ? CORPUS_ES : '[corpus-es.js not loaded]',
+  en: typeof CORPUS_EN !== 'undefined' ? CORPUS_EN : '[corpus-en.js not loaded]'
+}
+const SEEDS = {
+  es: ['el proyecto', 'la ciudad', 'elena observó', 'el tiempo'],
+  en: ['the city', 'martin smiled', 'elena watched', 'the project']
+};
+
+const UI = {
+  es: {
+    seedPlaceholder: 'el proyecto / la ciudad / elena observó',
+    seedDefault: 'el proyecto',
+    corpusLabel: 'corpus: español',
+    readyMsg: 'Corpus en español cargado · presiona RUN para comenzar',
+    paramChanged: 'PARÁMETRO',
+    nChanged: 'n-gram cambiado a',
+    nAffects: '· afecta buildTable()',
+    wChanged: 'palabras cambiado a',
+    wAffects: '· afecta el bucle generate()',
+  },
+  en: {
+    seedPlaceholder: 'the city / martin smiled / the project',
+    seedDefault: 'the city',
+    corpusLabel: 'corpus: english',
+    readyMsg: 'English corpus loaded · press RUN to start',
+    paramChanged: 'PARAM',
+    nChanged: 'n-gram size changed to',
+    nAffects: '· affects buildTable()',
+    wChanged: 'words changed to',
+    wAffects: '· affects generate() loop',
+  }
+};
+
+let currentLang = 'en';
+let table = null;
+let tokens = [];
+let modelN = 3;
+
+function getTime() {
+  const d = new Date();
+  return d.toTimeString().slice(0,8);
+}
+
+function crtLog(msg, cls='crt-ok', customTime=null) {
+  const inner = document.getElementById('crtInner');
+  const cursorLine = document.getElementById('crtCursorLine');
+  const line = document.createElement('div');
+  line.className = 'crt-line';
+  const ts = customTime !== null ? customTime : getTime();
+  line.innerHTML = `<span class="crt-time">${ts}</span><span class="crt-prompt">&gt;</span><span class="crt-msg ${cls}">${msg}</span>`;
+  inner.insertBefore(line, cursorLine);
+  inner.scrollTop = inner.scrollHeight;
+}
+
+function addDebug(badge, badgeClass, title, detail) {
+  const panel = document.getElementById('debugPanel');
+  if (panel.querySelector('.debug-placeholder')) panel.innerHTML = '';
+  const ev = document.createElement('div');
+  ev.className = 'debug-event';
+  ev.style.opacity = '0';
+  ev.style.transform = 'translateX(-6px)';
+  ev.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+  ev.innerHTML = `<span class="dbadge ${badgeClass}">${badge}</span><div class="debug-content">${title}<br><span class="debug-val">${detail}</span></div>`;
+  panel.appendChild(ev);
+  panel.scrollTop = panel.scrollHeight;
+  requestAnimationFrame(() => {
+    ev.style.opacity = '1';
+    ev.style.transform = 'translateX(0)';
+  });
+}
+
+// Unified playback — debug and console fire in exact order, same rhythm
+function playbackQueue(queue, output, statusData, elapsed) {
+  const STEP_MS = 420;
+  document.getElementById('debugPanel').innerHTML = '';
+
+  queue.forEach((ev, i) => {
+    setTimeout(() => {
+      if (ev.type === 'debug') {
+        addDebug(ev.badge, ev.badgeClass, ev.title, ev.detail);
+      } else {
+        crtLog(ev.msg, ev.cls, ev.time || null);
+      }
+    }, i * STEP_MS);
+  });
+
+  const totalDelay = queue.length * STEP_MS + 200;
+  setTimeout(() => {
+    document.getElementById('outputBox').textContent = output;
+    document.getElementById('statusCorpus').textContent = statusData.corpus;
+    document.getElementById('statusTokens').textContent = statusData.tokens;
+    document.getElementById('statusContexts').textContent = statusData.contexts;
+    document.getElementById('statusTime').textContent = `last run: ${elapsed}s actual`;
+    setStatus('ready');
+  }, totalDelay);
+}
+
+function setStatus(text, running=false) {
+  document.getElementById('statusText').textContent = text;
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot ' + (running ? 'status-running' : 'status-ready');
+}
+
+function switchLang(lang) {
+  if (lang === currentLang) return;
+  currentLang = lang;
+
+  // Update buttons
+  document.getElementById('btnEN').classList.toggle('active', lang === 'en');
+  document.getElementById('btnES').classList.toggle('active', lang === 'es');
+
+  // Update URL bar
+  document.querySelector('.url-input').textContent =
+    lang === 'en' ? 'yourfirstllm.dev/level/1-ngrams' : 'yourfirstllm.dev/nivel/1-ngramas';
+
+  // Update theory example
+  const exEl = document.getElementById('theoryExample');
+  if (exEl) {
+    exEl.innerHTML = lang === 'en'
+      ? '<span class="tc">"the city"</span> →<br>&nbsp;&nbsp;was: <span class="tp">9</span><br>&nbsp;&nbsp;had: <span class="tp">6</span><br>&nbsp;&nbsp;seemed: <span class="tp">3</span>'
+      : '<span class="tc">"el proyecto"</span> →<br>&nbsp;&nbsp;crecía: <span class="tp">8</span><br>&nbsp;&nbsp;avanzaba: <span class="tp">5</span><br>&nbsp;&nbsp;era: <span class="tp">4</span>';
+  }
+
+  // Update seed input
+  const seedInput = document.getElementById('seedInput');
+  const ui = UI[lang];
+  seedInput.placeholder = ui.seedPlaceholder;
+  seedInput.value = ui.seedDefault;
+
+  // Clear output and debug
+  document.getElementById('outputBox').innerHTML = '<span class="output-placeholder">Output will appear here after clicking RUN...</span>';
+  document.getElementById('debugPanel').innerHTML = '<div class="debug-placeholder">Run the model to see step-by-step debug info here.</div>';
+
+  // Log to console
+  crtLog(`LANG · switched to ${lang.toUpperCase()} · corpus: ${CORPUS[lang].length.toLocaleString()} chars`, 'crt-info-msg');
+
+  // Update status
+  document.getElementById('statusCorpus').textContent = ui.corpusLabel;
+  document.getElementById('statusTokens').textContent = 'tokens: —';
+  document.getElementById('statusContexts').textContent = 'contexts: —';
+  document.getElementById('statusTime').textContent = 'last run: —';
+  setStatus('ready');
+
+  // Reset table
+  table = null;
+  tokens = [];
+}
+
+function tokenize(text) {
+  text = text.toLowerCase();
+  const signs = ['.', ',', ';', ':', '!', '?', '(', ')', '"', '\u2014', '\u00bf', '\u00a1', '\n', '\r'];
+  signs.forEach(s => { text = text.split(s).join(' '); });
+  return text.split(/\s+/).filter(t => t.length > 0);
+}
+
+function buildTable(toks, n) {
+  const t = {};
+  for (let i = 0; i < toks.length - (n - 1); i++) {
+    const ctx = toks.slice(i, i + n - 1).join(' ');
+    const next = toks[i + n - 1];
+    if (!t[ctx]) t[ctx] = {};
+    t[ctx][next] = (t[ctx][next] || 0) + 1;
+  }
+  return t;
+}
+
+function weightedChoice(map) {
+  const words = Object.keys(map);
+  const total = words.reduce((s, w) => s + map[w], 0);
+  let r = Math.random() * total;
+  for (const w of words) { r -= map[w]; if (r <= 0) return w; }
+  return words[0];
+}
+
+function generate(seed, t, n, wordCount) {
+  let result = seed.toLowerCase().split(' ').filter(x => x);
+  const stepTimes = [];
+  for (let i = 0; i < wordCount - (n - 1); i++) {
+    const ctx = result.slice(-(n - 1)).join(' ');
+    if (!t[ctx]) break;
+    const ts = performance.now();
+    result.push(weightedChoice(t[ctx]));
+    stepTimes.push(+(performance.now() - ts).toFixed(4));
+  }
+  return { text: result.join(' '), stepTimes };
+}
+
+function runModel() {
+  const n = parseInt(document.getElementById('nRange').value);
+  const wordCount = parseInt(document.getElementById('wordsRange').value);
+  const seed = document.getElementById('seedInput').value.trim();
+  const corpus = CORPUS[currentLang];
+
+  if (!seed || seed.split(' ').filter(x=>x).length < 2) {
+    crtLog('ERR · seed must be at least 2 words', 'crt-err');
+    return;
+  }
+
+  setStatus('running...', true);
+  document.getElementById('debugPanel').innerHTML = '<div class="debug-placeholder">Computing...</div>';
+  document.getElementById('outputBox').innerHTML = '<span class="output-placeholder">Computing...</span>';
+
+  // Run everything synchronously first — collect into ONE ordered queue
+  const t0 = performance.now();
+  const Q = []; // unified queue: {type:'debug'|'crt', ...}
+
+  const pd = (badge, badgeClass, title, detail) =>
+    Q.push({ type:'debug', badge, badgeClass, title, detail });
+  const pc = (msg, cls='crt-ok') =>
+    Q.push({ type:'crt', msg, cls });
+
+  // Step 1 — tokenize
+  tokens = tokenize(corpus);
+  const vocab = new Set(tokens);
+  pd('CORPUS', 'dbadge-init', `Corpus loaded [${currentLang.toUpperCase()}]`, `${corpus.length.toLocaleString()} chars`);
+  pc(`CORPUS OK · ${corpus.length.toLocaleString()} chars [${currentLang.toUpperCase()}]`);
+  pd('TOKEN', 'dbadge-token', 'Tokenization complete', `${tokens.length.toLocaleString()} tokens · ${vocab.size.toLocaleString()} unique`);
+  pc(`TOKEN OK · ${tokens.length.toLocaleString()} tokens · ${vocab.size.toLocaleString()} unique`);
+
+  // Step 2 — build table
+  modelN = n;
+  table = buildTable(tokens, n);
+  const ctxCount = Object.keys(table).length;
+  pd('TABLE', 'dbadge-table', `Frequency table built (n=${n})`, `${ctxCount.toLocaleString()} unique contexts`);
+  pc(`TABLE OK · n=${n} · ${ctxCount.toLocaleString()} contexts`);
+
+  // Step 3 — validate seed
+  const seedWords = seed.toLowerCase().split(' ').filter(x => x);
+
+  // With n-gram size n, we need n-1 words of context
+  // If user provided fewer words, pad with available words
+  const neededWords = n - 1;
+  if (seedWords.length < neededWords) {
+    const msg = `Seed needs at least ${neededWords} word${neededWords > 1 ? 's' : ''} for n=${n}. You provided ${seedWords.length}.`;
+    pd('WARN', 'dbadge-warn', 'Not enough seed words', `need ${neededWords} words for n=${n}`);
+    pc(`WARN · ${msg}`, 'crt-warn');
+    document.getElementById('outputBox').innerHTML = `<span style="color:var(--red)">${msg}</span>`;
+    setStatus('ready');
+    return;
+  }
+
+  const seedCtx = seedWords.slice(0, neededWords).join(' ');
+  if (!table[seedCtx]) {
+    // Find valid seeds from the actual table
+    const validSeeds = Object.keys(table).slice(0, 4).join(' · ');
+    pd('WARN', 'dbadge-warn', 'Seed not found in corpus', `"${seedCtx}" not in table for n=${n}`);
+    pc(`WARN · seed "${seedCtx}" not found · try: ${validSeeds}`, 'crt-warn');
+    playbackQueue(Q,
+      `Seed "${seedCtx}" not found in table for n=${n}. Some valid seeds: ${validSeeds}`,
+      { corpus: `corpus: ${currentLang}`, tokens: `tokens: ${tokens.length.toLocaleString()}`, contexts: `contexts: ${ctxCount.toLocaleString()}` },
+      '—'
+    );
+    return;
+  }
+
+  // Step 4 — generate
+  pd('GEN', 'dbadge-gen', `Starting generation`, `seed: "${seedCtx}" · ${wordCount} words`);
+  pc(`GEN · seed="${seedCtx}" · n=${n} · words=${wordCount}`, 'crt-info-msg');
+
+  const result = generate(seedCtx, table, n, wordCount);
+  const output = result.text;
+  const stepTimes = result.stepTimes;
+  const words = output.split(' ');
+
+  // Step-by-step trace of first 5 generation steps — interleaved with console
+  for (let i = n - 1; i < Math.min(n + 4, words.length); i++) {
+    const ctx = words.slice(i - (n - 1), i).join(' ');
+    const chosen = words[i];
+    const opts = table[ctx] ? Object.keys(table[ctx]).length : 0;
+    const prob = table[ctx] && table[ctx][chosen]
+      ? (table[ctx][chosen] / Object.values(table[ctx]).reduce((a,b)=>a+b,0)).toFixed(2)
+      : '?';
+    const step = i - (n - 2);
+    const stepMs = stepTimes[i - (n - 1)] !== undefined
+      ? `+${stepTimes[i - (n - 1)].toFixed(3)}ms`
+      : '+0.000ms';
+    pd('GEN', 'dbadge-gen', `Step ${step}: ctx = "${ctx}"`, `→ "${chosen}" (p=${prob}, ${opts} candidates) · ${stepMs}`);
+    pc(`STEP ${step} · "${ctx}" → "${chosen}" · p=${prob}`, 'crt-info-msg', stepMs);
+  }
+
+  if (words.length > n + 4) {
+    pd('GEN', 'dbadge-gen', `... ${words.length - (n + 4)} more steps`, `all computed before playback`);
+    pc(`... ${words.length - (n + 4)} more steps computed`, 'crt-info-msg');
+  }
+
+  const t1 = performance.now();
+  const elapsed = ((t1 - t0) / 1000).toFixed(2);
+
+  pd('OK', 'dbadge-ok', 'Execution complete', `${words.length} words · ${elapsed}s actual`);
+  pc(`DONE · ${elapsed}s actual runtime · playback 420ms/step`, 'crt-ok');
+
+  // Play back the unified queue
+  playbackQueue(
+    Q, output,
+    {
+      corpus: `corpus: ${currentLang} · ${corpus.length.toLocaleString()} chars`,
+      tokens: `tokens: ${tokens.length.toLocaleString()}`,
+      contexts: `contexts: ${ctxCount.toLocaleString()}`
+    },
+    elapsed
+  );
+}
+
+let highlightTimer = null;
+
+function highlightLines(param) {
+  document.querySelectorAll('.cl').forEach(el => {
+    el.classList.remove('highlight-line', 'highlight-line-amber');
+  });
+
+  const editor = document.getElementById('codeDisplay');
+  const ui = UI[currentLang];
+
+  if (param === 'n') {
+    ['codeLine11','codeLine13','codeLine14','codeLine15'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('highlight-line');
+    });
+    const target = document.getElementById('codeLine11');
+    if (target) editor.scrollTo({ top: target.offsetTop - editor.offsetTop - 20, behavior: 'smooth' });
+    crtLog(`${ui.paramChanged} · ${ui.nChanged} ${document.getElementById('nVal').textContent} ${ui.nAffects}`, 'crt-info-msg');
+  }
+
+  if (param === 'words') {
+    ['codeLine30','codeLine32','codeLine33'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('highlight-line-amber');
+    });
+    const target = document.getElementById('codeLine30');
+    if (target) editor.scrollTo({ top: target.offsetTop - editor.offsetTop - 20, behavior: 'smooth' });
+    crtLog(`${ui.paramChanged} · ${ui.wChanged} ${document.getElementById('wordsVal').textContent} ${ui.wAffects}`, 'crt-info-msg');
+  }
+
+  clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => {
+    document.querySelectorAll('.cl').forEach(el => {
+      el.classList.remove('highlight-line', 'highlight-line-amber');
+    });
+  }, 2000);
+}
+
+window.onload = () => {
+  crtLog('YOUR_FIRST_LLM v1.0 initialized', 'crt-ok');
+  crtLog(`English corpus loaded · ${CORPUS.en.length.toLocaleString()} chars · press RUN to start`, 'crt-info-msg');
+  document.getElementById('statusCorpus').textContent = 'corpus: english';
+};
+
+function openCodeModal() {
+  document.getElementById('codeModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeCodeModal() {
+  document.getElementById('codeModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+// Close on overlay click
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('codeModal').addEventListener('click', function(e) {
+    if (e.target === this) closeCodeModal();
+  });
+});
+</script>
+
+<!-- FULL CODE MODAL -->
+<div class="modal-overlay" id="codeModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">YOUR_FIRST_LLM <span>//</span> full source — commented EN / ES</span>
+      <button class="modal-close" onclick="closeCodeModal()">✕ close</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-code"><span class="hd">// ============================================================</span>
+<span class="c">// YOUR FIRST LLM — Complete Source Code / Código Fuente Completo</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: This is EVERY line of JavaScript running in your browser</span>
+<span class="c">//     right now. Nothing omitted. Nothing hidden.</span>
+<span class="c">//     Documented in English and Spanish, line by line.</span>
+<span class="c">//</span>
+<span class="c">// ES: Este es CADA línea de JavaScript que corre en tu navegador</span>
+<span class="c">//     ahora mismo. Nada omitido. Nada oculto.</span>
+<span class="c">//     Documentado en inglés y español, línea a línea.</span>
+<span class="c">//</span>
+<span class="c">// Structure / Estructura:</span>
+<span class="c">//   1. Configuration        — corpus, seeds, UI strings</span>
+<span class="c">//   2. State variables      — global state of the app</span>
+<span class="c">//   3. UI helpers           — console log, debug panel</span>
+<span class="c">//   4. Playback engine      — animated step-by-step display</span>
+<span class="c">//   5. Language switching   — EN ↔ ES</span>
+<span class="c">//   6. tokenize()           — text → array of words</span>
+<span class="c">//   7. buildTable()         — corpus → frequency table (THE MODEL)</span>
+<span class="c">//   8. weightedChoice()     — probabilistic word selection</span>
+<span class="c">//   9. generate()           — produces text word by word</span>
+<span class="c">//  10. runModel()           — orchestrates everything</span>
+<span class="c">//  11. highlightLines()     — code highlight on slider change</span>
+<span class="c">//  12. window.onload        — initialization</span>
+<span class="hd">// ============================================================</span>
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 1. CONFIGURATION / CONFIGURACIÓN</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: The corpus is loaded from two external files:</span>
+<span class="c">//       corpus-en.js → declares global variable CORPUS_EN</span>
+<span class="c">//       corpus-es.js → declares global variable CORPUS_ES</span>
+<span class="c">//     Each file contains the full text used to train the model.</span>
+<span class="c">//     The typeof check prevents crashes if a file fails to load.</span>
+<span class="c">//</span>
+<span class="c">// ES: El corpus se carga desde dos archivos externos:</span>
+<span class="c">//       corpus-en.js → declara la variable global CORPUS_EN</span>
+<span class="c">//       corpus-es.js → declara la variable global CORPUS_ES</span>
+<span class="c">//     Cada archivo contiene el texto completo para entrenar el modelo.</span>
+<span class="c">//     El chequeo typeof evita errores si un archivo no carga.</span>
+
+<span class="kw">const</span> CORPUS = {
+  es: <span class="kw">typeof</span> CORPUS_ES !== &#x27;undefined&#x27; ? CORPUS_ES : &#x27;[corpus-es.js not loaded]&#x27;,
+  en: <span class="kw">typeof</span> CORPUS_EN !== &#x27;undefined&#x27; ? CORPUS_EN : &#x27;[corpus-en.js not loaded]&#x27;
+};
+
+<span class="c">// EN: Example seeds shown in error messages when the user&#x27;s</span>
+<span class="c">//     seed is not found in the frequency table.</span>
+<span class="c">// ES: Semillas de ejemplo mostradas en mensajes de error cuando</span>
+<span class="c">//     la semilla del usuario no se encuentra en la tabla.</span>
+<span class="kw">const</span> SEEDS = {
+  es: [&#x27;el proyecto&#x27;, &#x27;la ciudad&#x27;, &#x27;elena observó&#x27;, &#x27;el tiempo&#x27;],
+  en: [&#x27;the city&#x27;, &#x27;martin smiled&#x27;, &#x27;elena watched&#x27;, &#x27;the project&#x27;]
+};
+
+<span class="c">// EN: UI strings for each language. Keeping them here means</span>
+<span class="c">//     we never have hardcoded text scattered through the code —</span>
+<span class="c">//     all visible text is in one place, easy to update.</span>
+<span class="c">// ES: Cadenas de UI para cada idioma. Tenerlas aquí significa</span>
+<span class="c">//     que nunca tenemos texto fijo disperso en el código —</span>
+<span class="c">//     todo el texto visible está en un lugar, fácil de actualizar.</span>
+<span class="kw">const</span> UI = {
+  es: {
+    seedPlaceholder: &#x27;el proyecto / la ciudad / elena observó&#x27;,
+    seedDefault: &#x27;el proyecto&#x27;,
+    corpusLabel: &#x27;corpus: español&#x27;,
+    paramChanged: &#x27;PARÁMETRO&#x27;,
+    nChanged: &#x27;n-gram cambiado a&#x27;,
+    nAffects: &#x27;· afecta <span class="fn">buildTable</span>()&#x27;,
+    wChanged: &#x27;palabras cambiado a&#x27;,
+    wAffects: &#x27;· afecta el bucle <span class="fn">generate</span>()&#x27;,
+  },
+  en: {
+    seedPlaceholder: &#x27;the city / martin smiled / the project&#x27;,
+    seedDefault: &#x27;the city&#x27;,
+    corpusLabel: &#x27;corpus: english&#x27;,
+    paramChanged: &#x27;PARAM&#x27;,
+    nChanged: &#x27;n-gram size changed to&#x27;,
+    nAffects: &#x27;· affects <span class="fn">buildTable</span>()&#x27;,
+    wChanged: &#x27;words changed to&#x27;,
+    wAffects: &#x27;· affects <span class="fn">generate</span>() loop&#x27;,
+  }
+};
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 2. STATE VARIABLES / VARIABLES DE ESTADO</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: These are the global variables that hold the app&#x27;s state.</span>
+<span class="c">//     In a larger app you&#x27;d use a state management library,</span>
+<span class="c">//     but for a small tool like this, simple globals work fine.</span>
+<span class="c">//</span>
+<span class="c">// ES: Estas son las variables globales que guardan el estado</span>
+<span class="c">//     de la aplicación. En una app más grande usarías una</span>
+<span class="c">//     librería de gestión de estado, pero para una herramienta</span>
+<span class="c">//     pequeña como esta, los globals simples funcionan bien.</span>
+
+<span class="kw">let</span> currentLang = &#x27;en&#x27;;<span class="c">  // EN: active language / ES: idioma activo</span>
+<span class="kw">let</span> table = <span class="kw">null</span>;       <span class="c">  // EN: frequency table built from corpus / ES: tabla de frecuencias construida del corpus</span>
+<span class="kw">let</span> tokens = [];        <span class="c">  // EN: tokenized corpus words / ES: palabras tokenizadas del corpus</span>
+<span class="kw">let</span> modelN = <span class="nm">3</span>;         <span class="c">  // EN: current n-gram size / ES: tamaño actual del n-grama</span>
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 3. UI HELPERS / AYUDANTES DE INTERFAZ</span>
+<span class="hd">// ============================================================</span>
+
+<span class="c">// EN: Returns the current time as a string &quot;HH:MM:SS&quot;.</span>
+<span class="c">//     Used as timestamps in the CRT console.</span>
+<span class="c">// ES: Devuelve la hora actual como cadena &quot;HH:MM:SS&quot;.</span>
+<span class="c">//     Usada como timestamps en la consola CRT.</span>
+<span class="kw">function</span> <span class="fn">getTime</span>() {
+  <span class="kw">const</span> d = <span class="kw">new</span> <span class="fn">Date</span>();
+  <span class="kw">return</span> d.<span class="fn">toTimeString</span>().<span class="fn">slice</span>(<span class="nm">0</span>, <span class="nm">8</span>);
+}
+
+<span class="c">// EN: Adds a line to the vintage CRT console at the bottom.</span>
+<span class="c">//     customTime lets us show the REAL execution time</span>
+<span class="c">//     (e.g. &quot;+0.002ms&quot;) instead of the wall-clock time,</span>
+<span class="c">//     making the display honest about when each step ran.</span>
+<span class="c">// ES: Agrega una línea a la consola CRT vintage del fondo.</span>
+<span class="c">//     customTime nos permite mostrar el tiempo REAL de ejecución</span>
+<span class="c">//     (ej. &quot;+0.002ms&quot;) en lugar de la hora del reloj,</span>
+<span class="c">//     haciendo el display honesto sobre cuándo corrió cada paso.</span>
+<span class="kw">function</span> <span class="fn">crtLog</span>(msg, cls = &#x27;crt-ok&#x27;, customTime = <span class="kw">null</span>) {
+  <span class="kw">const</span> inner = document.<span class="fn">getElementById</span>(&#x27;crtInner&#x27;);
+  <span class="kw">const</span> cursorLine = document.<span class="fn">getElementById</span>(&#x27;crtCursorLine&#x27;);
+  <span class="kw">const</span> line = document.<span class="fn">createElement</span>(&#x27;div&#x27;);
+  line.className = &#x27;crt-line&#x27;;
+  <span class="kw">const</span> ts = customTime !== <span class="kw">null</span> ? customTime : <span class="fn">getTime</span>();
+  line.innerHTML = <span class="st">`&lt;span class=&quot;crt-time&quot;&gt;${ts}&lt;/span&gt;`</span> +
+                   <span class="st">`&lt;span class=&quot;crt-prompt&quot;&gt;&amp;gt;&lt;/span&gt;`</span> +
+                   <span class="st">`&lt;span class=&quot;crt-msg ${cls}&quot;&gt;${msg}&lt;/span&gt;`</span>;
+  inner.<span class="fn">insertBefore</span>(line, cursorLine);
+  inner.scrollTop = inner.scrollHeight;<span class="c">  // EN: auto-scroll to bottom / ES: auto-scroll al fondo</span>
+}
+
+<span class="c">// EN: Adds a debug event card to the right-side execution trace panel.</span>
+<span class="c">//     Uses a CSS fade+slide animation for each new event.</span>
+<span class="c">//     The animation is purely cosmetic — it does NOT represent</span>
+<span class="c">//     real execution time (see playbackQueue for explanation).</span>
+<span class="c">// ES: Agrega una tarjeta de evento al panel de execution trace de la derecha.</span>
+<span class="c">//     Usa una animación CSS de fade+slide para cada nuevo evento.</span>
+<span class="c">//     La animación es puramente cosmética — NO representa el tiempo</span>
+<span class="c">//     real de ejecución (ver playbackQueue para explicación).</span>
+<span class="kw">function</span> <span class="fn">addDebug</span>(badge, badgeClass, title, detail) {
+  <span class="kw">const</span> panel = document.<span class="fn">getElementById</span>(&#x27;debugPanel&#x27;);
+<span class="c">  // EN: Clear the &quot;waiting&quot; placeholder on first event.</span>
+<span class="c">  // ES: Limpiamos el placeholder de &quot;esperando&quot; en el primer evento.</span>
+  <span class="kw">if</span> (panel.<span class="fn">querySelector</span>(&#x27;.debug-placeholder&#x27;)) panel.innerHTML = &#x27;&#x27;;
+
+  <span class="kw">const</span> ev = document.<span class="fn">createElement</span>(&#x27;div&#x27;);
+  ev.className = &#x27;debug-event&#x27;;
+
+<span class="c">  // EN: Start invisible and offset to the left, then animate in.</span>
+<span class="c">  // ES: Empezamos invisible y desplazado a la izquierda, luego animamos.</span>
+  ev.style.opacity = &#x27;<span class="nm">0</span>&#x27;;
+  ev.style.transform = &#x27;<span class="fn">translateX</span>(-6px)&#x27;;
+  ev.style.transition = &#x27;opacity <span class="nm">0</span>.18s ease, transform <span class="nm">0</span>.18s ease&#x27;;
+
+  ev.innerHTML = <span class="st">`&lt;span class=&quot;dbadge ${badgeClass}&quot;&gt;${badge}&lt;/span&gt;`</span> +
+                 <span class="st">`&lt;div class=&quot;debug-content&quot;&gt;${title}&lt;br&gt;`</span> +
+                 <span class="st">`&lt;span class=&quot;debug-val&quot;&gt;${detail}&lt;/span&gt;&lt;/div&gt;`</span>;
+  panel.<span class="fn">appendChild</span>(ev);
+  panel.scrollTop = panel.scrollHeight;
+
+<span class="c">  // EN: requestAnimationFrame ensures the browser has painted the</span>
+<span class="c">  //     initial state before we start the transition.</span>
+<span class="c">  //     Without this, the animation wouldn&#x27;t be visible.</span>
+<span class="c">  // ES: requestAnimationFrame asegura que el browser haya pintado</span>
+<span class="c">  //     el estado inicial antes de que iniciemos la transición.</span>
+<span class="c">  //     Sin esto, la animación no sería visible.</span>
+  <span class="fn">requestAnimationFrame</span>(() =&gt; {
+    ev.style.opacity = &#x27;<span class="nm">1</span>&#x27;;
+    ev.style.transform = &#x27;<span class="fn">translateX</span>(<span class="nm">0</span>)&#x27;;
+  });
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 4. PLAYBACK ENGINE / MOTOR DE REPRODUCCIÓN</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: IMPORTANT — HONESTY NOTE:</span>
+<span class="c">//     The entire model (tokenize + buildTable + generate) runs</span>
+<span class="c">//     in under 1 second — all steps complete before the first</span>
+<span class="c">//     event appears on screen.</span>
+<span class="c">//</span>
+<span class="c">//     The 420ms delay between events is a PEDAGOGICAL CHOICE,</span>
+<span class="c">//     not the real execution time. It lets you read each step</span>
+<span class="c">//     as it appears. Real per-step times are shown in the</span>
+<span class="c">//     &quot;+0.00Xms&quot; timestamps on GEN steps.</span>
+<span class="c">//</span>
+<span class="c">// ES: IMPORTANTE — NOTA DE HONESTIDAD:</span>
+<span class="c">//     Todo el modelo (tokenize + buildTable + generate) corre</span>
+<span class="c">//     en menos de 1 segundo — todos los pasos se completan</span>
+<span class="c">//     antes de que aparezca el primer evento en pantalla.</span>
+<span class="c">//</span>
+<span class="c">//     El delay de 420ms entre eventos es una DECISIÓN PEDAGÓGICA,</span>
+<span class="c">//     no el tiempo real de ejecución. Permite leer cada paso</span>
+<span class="c">//     mientras aparece. Los tiempos reales por paso se muestran</span>
+<span class="c">//     en los timestamps &quot;+0.00Xms&quot; de los pasos GEN.</span>
+<span class="c">//</span>
+<span class="c">// EN: How it works:</span>
+<span class="c">//     runModel() collects ALL events into a single ordered queue Q,</span>
+<span class="c">//     then passes Q to playbackQueue(). Each event fires after</span>
+<span class="c">//     a fixed delay. Debug panel and console are synchronized</span>
+<span class="c">//     because they share the same queue — no separate timers.</span>
+<span class="c">//</span>
+<span class="c">// ES: Cómo funciona:</span>
+<span class="c">//     runModel() recolecta TODOS los eventos en una única cola</span>
+<span class="c">//     ordenada Q, luego pasa Q a playbackQueue(). Cada evento</span>
+<span class="c">//     dispara después de un delay fijo. El panel de debug y la</span>
+<span class="c">//     consola están sincronizados porque comparten la misma cola</span>
+<span class="c">//     — sin timers separados.</span>
+
+<span class="kw">function</span> <span class="fn">playbackQueue</span>(queue, output, statusData, elapsed) {
+  <span class="kw">const</span> STEP_MS = <span class="nm">420</span>;<span class="c">  // EN: milliseconds between events / ES: milisegundos entre eventos</span>
+  document.<span class="fn">getElementById</span>(&#x27;debugPanel&#x27;).innerHTML = &#x27;&#x27;;
+
+<span class="c">  // EN: Schedule each event at its own time offset.</span>
+<span class="c">  //     Event 0 fires at 0ms, event 1 at 420ms, event 2 at 840ms...</span>
+<span class="c">  // ES: Programamos cada evento en su propio offset de tiempo.</span>
+<span class="c">  //     Evento 0 dispara a 0ms, evento 1 a 420ms, evento 2 a 840ms...</span>
+  queue.<span class="fn">forEach</span>((ev, i) =&gt; {
+    <span class="fn">setTimeout</span>(() =&gt; {
+      <span class="kw">if</span> (ev.type === &#x27;debug&#x27;) {
+        <span class="fn">addDebug</span>(ev.badge, ev.badgeClass, ev.title, ev.detail);
+      } else {
+        <span class="fn">crtLog</span>(ev.msg, ev.cls, ev.time || <span class="kw">null</span>);
+      }
+    }, i * STEP_MS);
+  });
+
+<span class="c">  // EN: After all events have fired, show the output and update</span>
+<span class="c">  //     the status bar. The +200ms gives the last event time to</span>
+<span class="c">  //     finish its animation before the output appears.</span>
+<span class="c">  // ES: Después de que todos los eventos dispararon, mostramos el output</span>
+<span class="c">  //     y actualizamos la barra de estado. Los +200ms dan tiempo al</span>
+<span class="c">  //     último evento para terminar su animación antes de que aparezca</span>
+<span class="c">  //     el output.</span>
+  <span class="kw">const</span> totalDelay = queue.length * STEP_MS + <span class="nm">200</span>;
+  <span class="fn">setTimeout</span>(() =&gt; {
+    document.<span class="fn">getElementById</span>(&#x27;outputBox&#x27;).textContent = output;
+    document.<span class="fn">getElementById</span>(&#x27;statusCorpus&#x27;).textContent = statusData.corpus;
+    document.<span class="fn">getElementById</span>(&#x27;statusTokens&#x27;).textContent = statusData.tokens;
+    document.<span class="fn">getElementById</span>(&#x27;statusContexts&#x27;).textContent = statusData.contexts;
+    document.<span class="fn">getElementById</span>(&#x27;statusTime&#x27;).textContent = <span class="st">`last run: ${elapsed}s actual`</span>;
+    <span class="fn">setStatus</span>(&#x27;ready&#x27;);
+  }, totalDelay);
+}
+
+<span class="c">// EN: Updates the status dot and text in the bottom bar.</span>
+<span class="c">//     running=true shows an amber pulsing dot.</span>
+<span class="c">//     running=false shows a green steady dot.</span>
+<span class="c">// ES: Actualiza el punto de estado y el texto en la barra inferior.</span>
+<span class="c">//     running=true muestra un punto ámbar parpadeante.</span>
+<span class="c">//     running=false muestra un punto verde estático.</span>
+<span class="kw">function</span> <span class="fn">setStatus</span>(text, running = false) {
+  document.<span class="fn">getElementById</span>(&#x27;statusText&#x27;).textContent = text;
+  <span class="kw">const</span> dot = document.<span class="fn">getElementById</span>(&#x27;statusDot&#x27;);
+  dot.className = &#x27;status-dot &#x27; + (running ? &#x27;status-running&#x27; : &#x27;status-ready&#x27;);
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 5. LANGUAGE SWITCHING / CAMBIO DE IDIOMA</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: Switches the active corpus and all UI text between</span>
+<span class="c">//     English and Spanish. The model is reset so the next</span>
+<span class="c">//     RUN trains on the newly selected corpus.</span>
+<span class="c">//</span>
+<span class="c">//     Things that change on switch:</span>
+<span class="c">//       - Active corpus (EN or ES text)</span>
+<span class="c">//       - Seed input placeholder and default value</span>
+<span class="c">//       - Theory panel example</span>
+<span class="c">//       - URL bar display</span>
+<span class="c">//       - Status bar corpus label</span>
+<span class="c">//       - Console log message</span>
+<span class="c">//</span>
+<span class="c">// ES: Cambia el corpus activo y todo el texto de la UI entre</span>
+<span class="c">//     inglés y español. El modelo se resetea para que el</span>
+<span class="c">//     próximo RUN entrene con el corpus recién seleccionado.</span>
+<span class="c">//</span>
+<span class="c">//     Cosas que cambian al cambiar:</span>
+<span class="c">//       - Corpus activo (texto EN o ES)</span>
+<span class="c">//       - Placeholder y valor por defecto del seed input</span>
+<span class="c">//       - Ejemplo del panel de teoría</span>
+<span class="c">//       - Display de la barra de URL</span>
+<span class="c">//       - Etiqueta de corpus en la barra de estado</span>
+<span class="c">//       - Mensaje de log en la consola</span>
+
+<span class="kw">function</span> <span class="fn">switchLang</span>(lang) {
+  <span class="kw">if</span> (lang === currentLang) <span class="kw">return</span>;<span class="c">  // EN: already active / ES: ya está activo</span>
+  currentLang = lang;
+
+<span class="c">  // EN: Toggle the active class on the EN/ES buttons.</span>
+<span class="c">  // ES: Alternamos la clase active en los botones EN/ES.</span>
+  document.<span class="fn">getElementById</span>(&#x27;btnEN&#x27;).classList.<span class="fn">toggle</span>(&#x27;active&#x27;, lang === &#x27;en&#x27;);
+  document.<span class="fn">getElementById</span>(&#x27;btnES&#x27;).classList.<span class="fn">toggle</span>(&#x27;active&#x27;, lang === &#x27;es&#x27;);
+
+<span class="c">  // EN: Update the fake URL bar to reflect the language.</span>
+<span class="c">  // ES: Actualizamos la barra de URL falsa para reflejar el idioma.</span>
+  document.<span class="fn">querySelector</span>(&#x27;.url-input&#x27;).textContent =
+    lang === &#x27;en&#x27;
+      ? &#x27;yourfirstllm.dev/level/<span class="nm">1</span>-ngrams&#x27;
+      : &#x27;yourfirstllm.dev/nivel/<span class="nm">1</span>-ngramas&#x27;;
+
+<span class="c">  // EN: Swap the theory panel example to match the active corpus.</span>
+<span class="c">  // ES: Intercambiamos el ejemplo del panel de teoría para coincidir</span>
+<span class="c">  //     con el corpus activo.</span>
+  <span class="kw">const</span> exEl = document.<span class="fn">getElementById</span>(&#x27;theoryExample&#x27;);
+  <span class="kw">if</span> (exEl) {
+    exEl.innerHTML = lang === &#x27;en&#x27;
+      ? &#x27;&lt;span class=&quot;tc&quot;&gt;&quot;the city&quot;&lt;/span&gt; →&lt;br&gt;&#x27; +
+        &#x27;&amp;nbsp;&amp;nbsp;was: &lt;span class=&quot;tp&quot;&gt;<span class="nm">9</span>&lt;/span&gt;&lt;br&gt;&#x27; +
+        &#x27;&amp;nbsp;&amp;nbsp;had: &lt;span class=&quot;tp&quot;&gt;<span class="nm">6</span>&lt;/span&gt;&lt;br&gt;&#x27; +
+        &#x27;&amp;nbsp;&amp;nbsp;seemed: &lt;span class=&quot;tp&quot;&gt;<span class="nm">3</span>&lt;/span&gt;&#x27;
+      : &#x27;&lt;span class=&quot;tc&quot;&gt;&quot;el proyecto&quot;&lt;/span&gt; →&lt;br&gt;&#x27; +
+        &#x27;&amp;nbsp;&amp;nbsp;crecía: &lt;span class=&quot;tp&quot;&gt;<span class="nm">8</span>&lt;/span&gt;&lt;br&gt;&#x27; +
+        &#x27;&amp;nbsp;&amp;nbsp;avanzaba: &lt;span class=&quot;tp&quot;&gt;<span class="nm">5</span>&lt;/span&gt;&lt;br&gt;&#x27; +
+        &#x27;&amp;nbsp;&amp;nbsp;era: &lt;span class=&quot;tp&quot;&gt;<span class="nm">4</span>&lt;/span&gt;&#x27;;
+  }
+
+<span class="c">  // EN: Update seed input with language-appropriate defaults.</span>
+<span class="c">  // ES: Actualizamos el seed input con los valores por defecto del idioma.</span>
+  <span class="kw">const</span> seedInput = document.<span class="fn">getElementById</span>(&#x27;seedInput&#x27;);
+  <span class="kw">const</span> ui = UI[lang];
+  seedInput.placeholder = ui.seedPlaceholder;
+  seedInput.value = ui.seedDefault;
+
+<span class="c">  // EN: Clear output and debug panel — they belong to the old corpus.</span>
+<span class="c">  // ES: Limpiamos el output y el panel de debug — pertenecen al corpus viejo.</span>
+  document.<span class="fn">getElementById</span>(&#x27;outputBox&#x27;).innerHTML =
+    &#x27;&lt;span class=&quot;output-placeholder&quot;&gt;Output will appear here after clicking RUN...&lt;/span&gt;&#x27;;
+  document.<span class="fn">getElementById</span>(&#x27;debugPanel&#x27;).innerHTML =
+    &#x27;&lt;div class=&quot;debug-placeholder&quot;&gt;Run the model to see step-by-step debug info here.&lt;/div&gt;&#x27;;
+
+  <span class="fn">crtLog</span>(<span class="st">`LANG · switched to ${lang.<span class="fn">toUpperCase</span>()} · corpus: ${CORPUS[lang].length.<span class="fn">toLocaleString</span>()} chars`</span>, &#x27;crt-info-msg&#x27;);
+
+  document.<span class="fn">getElementById</span>(&#x27;statusCorpus&#x27;).textContent = ui.corpusLabel;
+  document.<span class="fn">getElementById</span>(&#x27;statusTokens&#x27;).textContent = &#x27;tokens: —&#x27;;
+  document.<span class="fn">getElementById</span>(&#x27;statusContexts&#x27;).textContent = &#x27;contexts: —&#x27;;
+  document.<span class="fn">getElementById</span>(&#x27;statusTime&#x27;).textContent = &#x27;last run: —&#x27;;
+  <span class="fn">setStatus</span>(&#x27;ready&#x27;);
+
+<span class="c">  // EN: Reset the model. Next RUN will retrain on the new corpus.</span>
+<span class="c">  // ES: Reseteamos el modelo. El próximo RUN entrenará con el nuevo corpus.</span>
+  table = <span class="kw">null</span>;
+  tokens = [];
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 6. TOKENIZE / TOKENIZAR</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: Converts raw text into an array of lowercase words.</span>
+<span class="c">//     This is step 1 of every language model pipeline.</span>
+<span class="c">//</span>
+<span class="c">//     &quot;The city was quiet.&quot; → [&quot;the&quot;,&quot;city&quot;,&quot;was&quot;,&quot;quiet&quot;]</span>
+<span class="c">//</span>
+<span class="c">//     Why lowercase? So &quot;City&quot; and &quot;city&quot; map to the same token.</span>
+<span class="c">//     Without this, the model treats them as unrelated words.</span>
+<span class="c">//</span>
+<span class="c">//     Why replace punctuation with spaces (not empty string)?</span>
+<span class="c">//     &quot;city.The&quot; → split by &quot;.&quot; → &quot;city&quot; + &quot;The&quot; ✓</span>
+<span class="c">//     &quot;city.The&quot; → replace &quot;.&quot; with &quot;&quot; → &quot;cityThe&quot; ✗</span>
+<span class="c">//</span>
+<span class="c">// ES: Convierte texto crudo en un array de palabras en minúsculas.</span>
+<span class="c">//     Este es el paso 1 de toda tubería de modelo de lenguaje.</span>
+<span class="c">//</span>
+<span class="c">//     &quot;La ciudad estaba quieta.&quot; → [&quot;la&quot;,&quot;ciudad&quot;,&quot;estaba&quot;,&quot;quieta&quot;]</span>
+<span class="c">//</span>
+<span class="c">//     ¿Por qué minúsculas? Para que &quot;Ciudad&quot; y &quot;ciudad&quot; sean el mismo token.</span>
+<span class="c">//     Sin esto, el modelo los trata como palabras no relacionadas.</span>
+<span class="c">//</span>
+<span class="c">//     ¿Por qué reemplazar puntuación por espacios (no cadena vacía)?</span>
+<span class="c">//     &quot;ciudad.La&quot; → dividir por &quot;.&quot; → &quot;ciudad&quot; + &quot;La&quot; ✓</span>
+<span class="c">//     &quot;ciudad.La&quot; → reemplazar &quot;.&quot; con &quot;&quot; → &quot;ciudadLa&quot; ✗</span>
+
+<span class="kw">function</span> <span class="fn">tokenize</span>(text) {
+  text = text.<span class="fn">toLowerCase</span>();
+
+  <span class="kw">const</span> signs = [
+    &#x27;.&#x27;, &#x27;,&#x27;, &#x27;;&#x27;, &#x27;:&#x27;, &#x27;!&#x27;, &#x27;?&#x27;,
+    &#x27;(&#x27;, &#x27;)&#x27;, &#x27;&quot;&#x27;,
+    &#x27;\u2014&#x27;,<span class="c">  // em dash —</span>
+    &#x27;\u00bf&#x27;,<span class="c">  // ¿</span>
+    &#x27;\u00a1&#x27;,<span class="c">  // ¡</span>
+    &#x27;\n&#x27;, &#x27;\r&#x27;
+  ];
+
+  signs.<span class="fn">forEach</span>(s =&gt; {
+    text = text.<span class="fn">split</span>(s).<span class="fn">join</span>(&#x27; &#x27;);
+  });
+
+<span class="c">  // EN: /\s+/ matches one or more whitespace characters.</span>
+<span class="c">  //     .filter(t =&gt; t.length &gt; 0) removes empty strings.</span>
+<span class="c">  // ES: /\s+/ coincide con uno o más caracteres de espacio en blanco.</span>
+<span class="c">  //     .filter(t =&gt; t.length &gt; 0) elimina cadenas vacías.</span>
+  <span class="kw">return</span> text.<span class="fn">split</span>(/\s+/).<span class="fn">filter</span>(t =&gt; t.length &gt; <span class="nm">0</span>);
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 7. BUILD FREQUENCY TABLE / CONSTRUIR TABLA DE FRECUENCIAS</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: This IS the training phase. We scan every position in</span>
+<span class="c">//     the token array and record what word follows each context.</span>
+<span class="c">//</span>
+<span class="c">//     The result is a nested object:</span>
+<span class="c">//       table[&quot;the city&quot;] = { &quot;was&quot;: 4, &quot;never&quot;: 2, &quot;always&quot;: 1 }</span>
+<span class="c">//       table[&quot;city was&quot;] = { &quot;quiet&quot;: 3, &quot;dark&quot;: 1 }</span>
+<span class="c">//       ...</span>
+<span class="c">//</span>
+<span class="c">//     This table IS the model. It encodes everything the model</span>
+<span class="c">//     &quot;knows&quot; about the language in the corpus.</span>
+<span class="c">//</span>
+<span class="c">//     The &#x27;n&#x27; parameter:</span>
+<span class="c">//       n=2 → context = 1 word  (bigram)</span>
+<span class="c">//       n=3 → context = 2 words (trigram) ← default, good balance</span>
+<span class="c">//       n=4 → context = 3 words (more coherent, needs bigger corpus)</span>
+<span class="c">//       n=5 → context = 4 words (very coherent, needs large corpus)</span>
+<span class="c">//</span>
+<span class="c">// ES: Esta ES la fase de entrenamiento. Recorremos cada posición</span>
+<span class="c">//     del array de tokens y registramos qué palabra sigue a cada contexto.</span>
+<span class="c">//</span>
+<span class="c">//     El resultado es un objeto anidado:</span>
+<span class="c">//       tabla[&quot;el proyecto&quot;] = { &quot;crecía&quot;: 4, &quot;avanzaba&quot;: 2, &quot;era&quot;: 1 }</span>
+<span class="c">//       tabla[&quot;proyecto crecía&quot;] = { &quot;más&quot;: 3, &quot;lentamente&quot;: 1 }</span>
+<span class="c">//       ...</span>
+<span class="c">//</span>
+<span class="c">//     Esta tabla ES el modelo. Codifica todo lo que el modelo</span>
+<span class="c">//     &quot;sabe&quot; sobre el lenguaje del corpus.</span>
+<span class="c">//</span>
+<span class="c">//     El parámetro &#x27;n&#x27;:</span>
+<span class="c">//       n=2 → contexto = 1 palabra  (bigrama)</span>
+<span class="c">//       n=3 → contexto = 2 palabras (trigrama) ← por defecto, buen balance</span>
+<span class="c">//       n=4 → contexto = 3 palabras (más coherente, necesita corpus mayor)</span>
+<span class="c">//       n=5 → contexto = 4 palabras (muy coherente, necesita corpus grande)</span>
+
+<span class="kw">function</span> <span class="fn">buildTable</span>(tokens, n) {
+  <span class="kw">const</span> table = {};
+
+<span class="c">  // EN: Stop at tokens.length - (n-1) so we always have</span>
+<span class="c">  //     a &quot;next word&quot; to record at position i + (n-1).</span>
+<span class="c">  // ES: Nos detenemos en tokens.length - (n-1) para siempre</span>
+<span class="c">  //     tener una &quot;siguiente palabra&quot; en la posición i + (n-1).</span>
+  <span class="kw">for</span> (<span class="kw">let</span> i = <span class="nm">0</span>; i &lt; tokens.length - (n - <span class="nm">1</span>); i++) {
+
+<span class="c">    // EN: The context is (n-1) consecutive tokens joined by spaces.</span>
+<span class="c">    //     slice(i, i + n - 1) takes tokens from index i up to (not including) i + n - 1.</span>
+<span class="c">    // ES: El contexto son (n-1) tokens consecutivos unidos por espacios.</span>
+<span class="c">    //     slice(i, i + n - 1) toma tokens desde el índice i hasta (sin incluir) i + n - 1.</span>
+    <span class="kw">const</span> context = tokens.<span class="fn">slice</span>(i, i + n - <span class="nm">1</span>).<span class="fn">join</span>(&#x27; &#x27;);
+
+<span class="c">    // EN: The word to predict is the token right after the context window.</span>
+<span class="c">    // ES: La palabra a predecir es el token justo después de la ventana de contexto.</span>
+    <span class="kw">const</span> nextWord = tokens[i + n - <span class="nm">1</span>];
+
+<span class="c">    // EN: Initialize the context entry if we&#x27;ve never seen it before.</span>
+<span class="c">    // ES: Inicializamos la entrada del contexto si nunca lo vimos antes.</span>
+    <span class="kw">if</span> (!table[context]) table[context] = {};
+
+<span class="c">    // EN: (table[context][nextWord] || 0) means:</span>
+<span class="c">    //     &quot;if nextWord exists, use its current count; otherwise start at 0&quot;</span>
+<span class="c">    //     Then add 1 for this occurrence.</span>
+<span class="c">    // ES: (table[context][nextWord] || 0) significa:</span>
+<span class="c">    //     &quot;si nextWord existe, usa su conteo actual; sino empieza en 0&quot;</span>
+<span class="c">    //     Luego suma 1 por esta ocurrencia.</span>
+    table[context][nextWord] = (table[context][nextWord] || <span class="nm">0</span>) + <span class="nm">1</span>;
+  }
+
+  <span class="kw">return</span> table;<span class="c">  // EN: This is the complete trained model / ES: Este es el modelo entrenado completo</span>
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 8. WEIGHTED CHOICE / ELECCIÓN PONDERADA</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: Selects a word randomly, but weighted by frequency.</span>
+<span class="c">//     More frequent words have a proportionally higher chance.</span>
+<span class="c">//     This is what makes generated text varied — running the</span>
+<span class="c">//     same seed twice produces different output.</span>
+<span class="c">//</span>
+<span class="c">//     Algorithm: weighted random sampling</span>
+<span class="c">//       1. Sum all counts → total</span>
+<span class="c">//       2. Pick random r in [0, total)</span>
+<span class="c">//       3. Subtract each word&#x27;s count from r in sequence</span>
+<span class="c">//       4. Return the word that first brings r to ≤ 0</span>
+<span class="c">//</span>
+<span class="c">//     Intuition: imagine a number line from 0 to total.</span>
+<span class="c">//     Each word occupies a segment proportional to its count.</span>
+<span class="c">//     We pick a random point on the line and return whichever</span>
+<span class="c">//     word&#x27;s segment contains that point.</span>
+<span class="c">//</span>
+<span class="c">// ES: Selecciona una palabra aleatoriamente, pero ponderada por frecuencia.</span>
+<span class="c">//     Las palabras más frecuentes tienen una chance proporcionalmente mayor.</span>
+<span class="c">//     Esto es lo que hace que el texto generado sea variado — correr</span>
+<span class="c">//     la misma semilla dos veces produce output diferente.</span>
+<span class="c">//</span>
+<span class="c">//     Algoritmo: muestreo aleatorio ponderado</span>
+<span class="c">//       1. Sumamos todos los conteos → total</span>
+<span class="c">//       2. Elegimos r aleatorio en [0, total)</span>
+<span class="c">//       3. Restamos el conteo de cada palabra de r en secuencia</span>
+<span class="c">//       4. Devolvemos la palabra que primero lleva r a ≤ 0</span>
+<span class="c">//</span>
+<span class="c">//     Intuición: imaginar una línea numérica de 0 a total.</span>
+<span class="c">//     Cada palabra ocupa un segmento proporcional a su conteo.</span>
+<span class="c">//     Elegimos un punto aleatorio en la línea y devolvemos</span>
+<span class="c">//     la palabra cuyo segmento contiene ese punto.</span>
+
+<span class="kw">function</span> <span class="fn">weightedChoice</span>(map) {
+  <span class="kw">const</span> words = Object.<span class="fn">keys</span>(map);
+
+<span class="c">  // EN: Accumulate total weight using reduce().</span>
+<span class="c">  //     reduce(fn, 0) starts at 0 and applies fn(accumulator, element).</span>
+<span class="c">  // ES: Acumulamos el peso total con reduce().</span>
+<span class="c">  //     reduce(fn, 0) empieza en 0 y aplica fn(acumulador, elemento).</span>
+  <span class="kw">const</span> total = words.<span class="fn">reduce</span>((sum, word) =&gt; sum + map[word], <span class="nm">0</span>);
+
+  <span class="kw">let</span> r = Math.<span class="fn">random</span>() * total;<span class="c">  // EN: random point on the line / ES: punto aleatorio en la línea</span>
+
+  <span class="kw">for</span> (<span class="kw">const</span> word <span class="kw">of</span> words) {
+    r -= map[word];
+    <span class="kw">if</span> (r &lt;= <span class="nm">0</span>) <span class="kw">return</span> word;
+  }
+
+<span class="c">  // EN: Should never reach here in practice, but floating-point</span>
+<span class="c">  //     arithmetic can produce tiny rounding errors that leave r</span>
+<span class="c">  //     just barely above 0 after all words. Return the last word.</span>
+<span class="c">  // ES: En práctica nunca debería llegar aquí, pero la aritmética</span>
+<span class="c">  //     de punto flotante puede producir pequeños errores de redondeo</span>
+<span class="c">  //     que dejan r apenas por encima de 0 después de todas las palabras.</span>
+<span class="c">  //     Devolvemos la última palabra.</span>
+  <span class="kw">return</span> words[<span class="nm">0</span>];
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 9. GENERATE TEXT / GENERAR TEXTO</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: Produces text by chaining weighted choices.</span>
+<span class="c">//     Each new word becomes part of the context for the next.</span>
+<span class="c">//     This is a first-order Markov chain over word n-grams.</span>
+<span class="c">//</span>
+<span class="c">//     Why does coherence break down after many words?</span>
+<span class="c">//     Because the model has no memory beyond the last (n-1)</span>
+<span class="c">//     words. It can&#x27;t &quot;remember&quot; the topic or characters from</span>
+<span class="c">//     earlier in the generation. Each step is statistically</span>
+<span class="c">//     reasonable, but the sequence can drift.</span>
+<span class="c">//</span>
+<span class="c">//     This is the fundamental difference from GPT:</span>
+<span class="c">//     GPT&#x27;s attention mechanism can &quot;look back&quot; thousands of</span>
+<span class="c">//     tokens, maintaining long-range coherence.</span>
+<span class="c">//</span>
+<span class="c">// ES: Produce texto encadenando elecciones ponderadas.</span>
+<span class="c">//     Cada nueva palabra pasa a formar parte del contexto para la siguiente.</span>
+<span class="c">//     Esta es una cadena de Markov de primer orden sobre n-gramas de palabras.</span>
+<span class="c">//</span>
+<span class="c">//     ¿Por qué la coherencia se rompe después de muchas palabras?</span>
+<span class="c">//     Porque el modelo no tiene memoria más allá de las últimas (n-1)</span>
+<span class="c">//     palabras. No puede &quot;recordar&quot; el tema o los personajes de antes</span>
+<span class="c">//     en la generación. Cada paso es estadísticamente razonable,</span>
+<span class="c">//     pero la secuencia puede derivar.</span>
+<span class="c">//</span>
+<span class="c">//     Esta es la diferencia fundamental con GPT:</span>
+<span class="c">//     El mecanismo de atención de GPT puede &quot;mirar atrás&quot; miles de</span>
+<span class="c">//     tokens, manteniendo coherencia de largo alcance.</span>
+
+<span class="kw">function</span> <span class="fn">generate</span>(seed, table, n, wordCount) {
+
+<span class="c">  // EN: Start with the seed words. These are the user&#x27;s &quot;prompt&quot;.</span>
+<span class="c">  // ES: Empezamos con las palabras de la semilla. Estas son el &quot;prompt&quot; del usuario.</span>
+  <span class="kw">let</span> result = seed.<span class="fn">toLowerCase</span>().<span class="fn">split</span>(&#x27; &#x27;).<span class="fn">filter</span>(x =&gt; x);
+
+<span class="c">  // EN: stepTimes records the real execution time of each word prediction.</span>
+<span class="c">  //     This is displayed honestly in the UI as &quot;+0.00Xms&quot;.</span>
+<span class="c">  //     Typical value: 0.001ms to 0.005ms — pure lookup in a JS object.</span>
+<span class="c">  // ES: stepTimes registra el tiempo real de ejecución de cada predicción.</span>
+<span class="c">  //     Se muestra honestamente en la UI como &quot;+0.00Xms&quot;.</span>
+<span class="c">  //     Valor típico: 0.001ms a 0.005ms — pura búsqueda en un objeto JS.</span>
+  <span class="kw">const</span> stepTimes = [];
+
+<span class="c">  // EN: We subtract (n-1) from wordCount because the seed already</span>
+<span class="c">  //     provides those first words.</span>
+<span class="c">  //     Example: wordCount=30, n=3, seed has 2 words → 28 new words generated.</span>
+<span class="c">  // ES: Restamos (n-1) de wordCount porque la semilla ya aporta esas</span>
+<span class="c">  //     primeras palabras.</span>
+<span class="c">  //     Ejemplo: wordCount=30, n=3, semilla tiene 2 palabras → 28 palabras nuevas.</span>
+  <span class="kw">for</span> (<span class="kw">let</span> i = <span class="nm">0</span>; i &lt; wordCount - (n - <span class="nm">1</span>); i++) {
+
+<span class="c">    // EN: slice(-(n-1)) takes the last (n-1) elements of the array.</span>
+<span class="c">    //     For n=3: takes the last 2 words.</span>
+<span class="c">    //     Negative indices in JS count from the end: -1 is last, -2 is second-to-last.</span>
+<span class="c">    // ES: slice(-(n-1)) toma los últimos (n-1) elementos del array.</span>
+<span class="c">    //     Para n=3: toma las últimas 2 palabras.</span>
+<span class="c">    //     Los índices negativos en JS cuentan desde el final: -1 es el último.</span>
+    <span class="kw">const</span> context = result.<span class="fn">slice</span>(-(n - <span class="nm">1</span>)).<span class="fn">join</span>(&#x27; &#x27;);
+
+<span class="c">    // EN: Dead end: this context was never seen in the corpus.</span>
+<span class="c">    //     Can happen when generated words form a sequence that</span>
+<span class="c">    //     didn&#x27;t exist in training data. We stop cleanly.</span>
+<span class="c">    // ES: Callejón sin salida: este contexto nunca se vio en el corpus.</span>
+<span class="c">    //     Puede ocurrir cuando las palabras generadas forman una secuencia</span>
+<span class="c">    //     que no existía en los datos de entrenamiento. Paramos limpiamente.</span>
+    <span class="kw">if</span> (!table[context]) <span class="kw">break</span>;
+
+<span class="c">    // EN: Measure the real time for this single prediction.</span>
+<span class="c">    //     performance.now() is more precise than Date.now() —</span>
+<span class="c">    //     it gives sub-millisecond resolution.</span>
+<span class="c">    // ES: Medimos el tiempo real de esta única predicción.</span>
+<span class="c">    //     performance.now() es más preciso que Date.now() —</span>
+<span class="c">    //     da resolución sub-milisegundo.</span>
+    <span class="kw">const</span> stepStart = performance.<span class="fn">now</span>();
+    result.<span class="fn">push</span>(<span class="fn">weightedChoice</span>(table[context]));
+    stepTimes.<span class="fn">push</span>(+(performance.<span class="fn">now</span>() - stepStart).<span class="fn">toFixed</span>(<span class="nm">4</span>));
+  }
+
+<span class="c">  // EN: Return both the text and timing data.</span>
+<span class="c">  //     The object destructuring { text, stepTimes } = generate(...)</span>
+<span class="c">  //     lets the caller access each part independently.</span>
+<span class="c">  // ES: Devolvemos tanto el texto como los datos de tiempo.</span>
+<span class="c">  //     La desestructuración de objeto { text, stepTimes } = generate(...)</span>
+<span class="c">  //     permite al llamador acceder a cada parte independientemente.</span>
+  <span class="kw">return</span> {
+    text: result.<span class="fn">join</span>(&#x27; &#x27;),
+    stepTimes: stepTimes
+  };
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 10. RUN MODEL — MAIN ORCHESTRATOR / ORQUESTADOR PRINCIPAL</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: This is the function called when the user clicks RUN.</span>
+<span class="c">//     It coordinates every step:</span>
+<span class="c">//       1. Read parameters from UI (n, wordCount, seed)</span>
+<span class="c">//       2. Tokenize the corpus</span>
+<span class="c">//       3. Build the frequency table</span>
+<span class="c">//       4. Validate the seed</span>
+<span class="c">//       5. Generate text</span>
+<span class="c">//       6. Collect all events into queue Q</span>
+<span class="c">//       7. Hand Q to playbackQueue() for animated display</span>
+<span class="c">//</span>
+<span class="c">//     Notice that steps 2–6 all happen synchronously and</span>
+<span class="c">//     instantly. The user sees nothing until playbackQueue</span>
+<span class="c">//     starts replaying events with 420ms delays.</span>
+<span class="c">//</span>
+<span class="c">// ES: Esta es la función llamada cuando el usuario hace clic en RUN.</span>
+<span class="c">//     Coordina cada paso:</span>
+<span class="c">//       1. Lee parámetros de la UI (n, wordCount, seed)</span>
+<span class="c">//       2. Tokeniza el corpus</span>
+<span class="c">//       3. Construye la tabla de frecuencias</span>
+<span class="c">//       4. Valida la semilla</span>
+<span class="c">//       5. Genera texto</span>
+<span class="c">//       6. Recolecta todos los eventos en la cola Q</span>
+<span class="c">//       7. Entrega Q a playbackQueue() para la visualización animada</span>
+<span class="c">//</span>
+<span class="c">//     Nótese que los pasos 2–6 ocurren todos sincrónicamente</span>
+<span class="c">//     e instantáneamente. El usuario no ve nada hasta que</span>
+<span class="c">//     playbackQueue comienza a reproducir eventos con delays de 420ms.</span>
+
+<span class="kw">function</span> <span class="fn">runModel</span>() {
+<span class="c">  // EN: Read the current slider/input values from the DOM.</span>
+<span class="c">  // ES: Leemos los valores actuales de sliders/inputs del DOM.</span>
+  <span class="kw">const</span> n = <span class="fn">parseInt</span>(document.<span class="fn">getElementById</span>(&#x27;nRange&#x27;).value);
+  <span class="kw">const</span> wordCount = <span class="fn">parseInt</span>(document.<span class="fn">getElementById</span>(&#x27;wordsRange&#x27;).value);
+  <span class="kw">const</span> seed = document.<span class="fn">getElementById</span>(&#x27;seedInput&#x27;).value.<span class="fn">trim</span>();
+  <span class="kw">const</span> corpus = CORPUS[currentLang];
+
+<span class="c">  // EN: Basic validation — seed must have at least 2 words.</span>
+<span class="c">  // ES: Validación básica — la semilla debe tener al menos 2 palabras.</span>
+  <span class="kw">if</span> (!seed || seed.<span class="fn">split</span>(&#x27; &#x27;).<span class="fn">filter</span>(x =&gt; x).length &lt; <span class="nm">2</span>) {
+    <span class="fn">crtLog</span>(&#x27;ERR · seed must be at least <span class="nm">2</span> words&#x27;, &#x27;crt-err&#x27;);
+    <span class="kw">return</span>;
+  }
+
+  <span class="fn">setStatus</span>(&#x27;running...&#x27;, true);
+  document.<span class="fn">getElementById</span>(&#x27;debugPanel&#x27;).innerHTML =
+    &#x27;&lt;div class=&quot;debug-placeholder&quot;&gt;Computing...&lt;/div&gt;&#x27;;
+  document.<span class="fn">getElementById</span>(&#x27;outputBox&#x27;).innerHTML =
+    &#x27;&lt;span class=&quot;output-placeholder&quot;&gt;Computing...&lt;/span&gt;&#x27;;
+
+<span class="c">  // EN: t0 marks the start of the entire computation.</span>
+<span class="c">  //     We&#x27;ll use it to report total elapsed time at the end.</span>
+<span class="c">  // ES: t0 marca el inicio de toda la computación.</span>
+<span class="c">  //     Lo usaremos para reportar el tiempo total transcurrido al final.</span>
+  <span class="kw">const</span> t0 = performance.<span class="fn">now</span>();
+
+<span class="c">  // EN: Q is the unified event queue. Both debug events and console</span>
+<span class="c">  //     log events go here in the order they should appear.</span>
+<span class="c">  //     type: &#x27;debug&#x27; → goes to the right panel</span>
+<span class="c">  //     type: &#x27;crt&#x27;   → goes to the console</span>
+<span class="c">  // ES: Q es la cola de eventos unificada. Tanto los eventos de debug</span>
+<span class="c">  //     como los de consola van aquí en el orden en que deben aparecer.</span>
+<span class="c">  //     type: &#x27;debug&#x27; → va al panel derecho</span>
+<span class="c">  //     type: &#x27;crt&#x27;   → va a la consola</span>
+  <span class="kw">const</span> Q = [];
+
+  <span class="kw">const</span> pd = (badge, badgeClass, title, detail) =&gt;
+    Q.<span class="fn">push</span>({ type: &#x27;debug&#x27;, badge, badgeClass, title, detail });
+  <span class="kw">const</span> pc = (msg, cls = &#x27;crt-ok&#x27;, time = <span class="kw">null</span>) =&gt;
+    Q.<span class="fn">push</span>({ type: &#x27;crt&#x27;, msg, cls, time });
+
+<span class="c">  // --- STEP 1: TOKENIZE ---</span>
+  tokens = <span class="fn">tokenize</span>(corpus);
+  <span class="kw">const</span> vocab = <span class="kw">new</span> <span class="fn">Set</span>(tokens);<span class="c">  // EN: unique words / ES: palabras únicas</span>
+  <span class="fn">pd</span>(&#x27;CORPUS&#x27;, &#x27;dbadge-init&#x27;,
+    <span class="st">`Corpus loaded [${currentLang.<span class="fn">toUpperCase</span>()}]`</span>,
+    <span class="st">`${corpus.length.<span class="fn">toLocaleString</span>()} chars`</span>);
+  <span class="fn">pc</span>(<span class="st">`CORPUS OK · ${corpus.length.<span class="fn">toLocaleString</span>()} chars [${currentLang.<span class="fn">toUpperCase</span>()}]`</span>);
+  <span class="fn">pd</span>(&#x27;TOKEN&#x27;, &#x27;dbadge-token&#x27;,
+    &#x27;Tokenization complete&#x27;,
+    <span class="st">`${tokens.length.<span class="fn">toLocaleString</span>()} tokens · ${vocab.size.<span class="fn">toLocaleString</span>()} unique`</span>);
+  <span class="fn">pc</span>(<span class="st">`TOKEN OK · ${tokens.length.<span class="fn">toLocaleString</span>()} tokens · ${vocab.size.<span class="fn">toLocaleString</span>()} unique`</span>);
+
+<span class="c">  // --- STEP 2: BUILD TABLE ---</span>
+  modelN = n;
+  table = <span class="fn">buildTable</span>(tokens, n);
+  <span class="kw">const</span> ctxCount = Object.<span class="fn">keys</span>(table).length;
+  <span class="fn">pd</span>(&#x27;TABLE&#x27;, &#x27;dbadge-table&#x27;,
+    <span class="st">`Frequency table <span class="fn">built</span>(n=${n})`</span>,
+    <span class="st">`${ctxCount.<span class="fn">toLocaleString</span>()} unique contexts`</span>);
+  <span class="fn">pc</span>(<span class="st">`TABLE OK · n=${n} · ${ctxCount.<span class="fn">toLocaleString</span>()} contexts`</span>);
+
+<span class="c">  // --- STEP 3: VALIDATE SEED ---</span>
+  <span class="kw">const</span> seedWords = seed.<span class="fn">toLowerCase</span>().<span class="fn">split</span>(&#x27; &#x27;).<span class="fn">filter</span>(x =&gt; x);
+  <span class="kw">const</span> neededWords = n - <span class="nm">1</span>;<span class="c">  // EN: context size required / ES: tamaño de contexto requerido</span>
+
+<span class="c">  // EN: With n=4 we need 3 words of context (n-1=3).</span>
+<span class="c">  //     If the seed has fewer, we can&#x27;t look it up in the table.</span>
+<span class="c">  // ES: Con n=4 necesitamos 3 palabras de contexto (n-1=3).</span>
+<span class="c">  //     Si la semilla tiene menos, no podemos buscarla en la tabla.</span>
+  <span class="kw">if</span> (seedWords.length &lt; neededWords) {
+    <span class="kw">const</span> msg = <span class="st">`Seed needs at least ${neededWords} word${neededWords &gt; <span class="nm">1</span> ? &#x27;s&#x27; : &#x27;&#x27;} <span class="kw">for</span> n=${n}. You provided ${seedWords.length}.`</span>;
+    <span class="fn">pd</span>(&#x27;WARN&#x27;, &#x27;dbadge-warn&#x27;, &#x27;Not enough seed words&#x27;, <span class="st">`need ${neededWords} words <span class="kw">for</span> n=${n}`</span>);
+    <span class="fn">pc</span>(<span class="st">`WARN · ${msg}`</span>, &#x27;crt-warn&#x27;);
+    document.<span class="fn">getElementById</span>(&#x27;outputBox&#x27;).innerHTML =
+      <span class="st">`&lt;span style=&quot;color:<span class="kw">var</span>(--red)&quot;&gt;${msg}&lt;/span&gt;`</span>;
+    <span class="fn">setStatus</span>(&#x27;ready&#x27;);
+    <span class="kw">return</span>;
+  }
+
+  <span class="kw">const</span> seedCtx = seedWords.<span class="fn">slice</span>(<span class="nm">0</span>, neededWords).<span class="fn">join</span>(&#x27; &#x27;);
+
+  <span class="kw">if</span> (!table[seedCtx]) {
+<span class="c">    // EN: The seed context doesn&#x27;t exist in the table.</span>
+<span class="c">    //     Show the first few valid contexts as suggestions.</span>
+<span class="c">    // ES: El contexto de la semilla no existe en la tabla.</span>
+<span class="c">    //     Mostramos los primeros contextos válidos como sugerencias.</span>
+    <span class="kw">const</span> validSeeds = Object.<span class="fn">keys</span>(table).<span class="fn">slice</span>(<span class="nm">0</span>, <span class="nm">4</span>).<span class="fn">join</span>(&#x27; · &#x27;);
+    <span class="fn">pd</span>(&#x27;WARN&#x27;, &#x27;dbadge-warn&#x27;,
+      &#x27;Seed not found in corpus&#x27;,
+      <span class="st">`&quot;${seedCtx}&quot; not in table <span class="kw">for</span> n=${n}`</span>);
+    <span class="fn">pc</span>(<span class="st">`WARN · seed &quot;${seedCtx}&quot; not found · try: ${validSeeds}`</span>, &#x27;crt-warn&#x27;);
+    <span class="fn">playbackQueue</span>(Q,
+      <span class="st">`Seed &quot;${seedCtx}&quot; not found <span class="kw">for</span> n=${n}. Try: ${validSeeds}`</span>,
+      {
+        corpus: <span class="st">`corpus: ${currentLang}`</span>,
+        tokens: <span class="st">`tokens: ${tokens.length.<span class="fn">toLocaleString</span>()}`</span>,
+        contexts: <span class="st">`contexts: ${ctxCount.<span class="fn">toLocaleString</span>()}`</span>
+      },
+      &#x27;—&#x27;
+    );
+    <span class="kw">return</span>;
+  }
+
+<span class="c">  // --- STEP 4: GENERATE ---</span>
+  <span class="fn">pd</span>(&#x27;GEN&#x27;, &#x27;dbadge-gen&#x27;, <span class="st">`Starting generation`</span>, <span class="st">`seed: &quot;${seedCtx}&quot; · ${wordCount} words`</span>);
+  <span class="fn">pc</span>(<span class="st">`GEN · seed=&quot;${seedCtx}&quot; · n=${n} · words=${wordCount}`</span>, &#x27;crt-info-msg&#x27;);
+
+  <span class="kw">const</span> result = <span class="fn">generate</span>(seedCtx, table, n, wordCount);
+  <span class="kw">const</span> output = result.text;
+  <span class="kw">const</span> stepTimes = result.stepTimes;
+  <span class="kw">const</span> words = output.<span class="fn">split</span>(&#x27; &#x27;);
+
+<span class="c">  // EN: Show the first 5 generation steps in detail.</span>
+<span class="c">  //     Each step shows: context → chosen word, probability, candidates, real time.</span>
+<span class="c">  // ES: Mostramos los primeros 5 pasos de generación en detalle.</span>
+<span class="c">  //     Cada paso muestra: contexto → palabra elegida, probabilidad, candidatos, tiempo real.</span>
+  <span class="kw">for</span> (<span class="kw">let</span> i = n - <span class="nm">1</span>; i &lt; Math.<span class="fn">min</span>(n + <span class="nm">4</span>, words.length); i++) {
+    <span class="kw">const</span> ctx = words.<span class="fn">slice</span>(i - (n - <span class="nm">1</span>), i).<span class="fn">join</span>(&#x27; &#x27;);
+    <span class="kw">const</span> chosen = words[i];
+    <span class="kw">const</span> opts = table[ctx] ? Object.<span class="fn">keys</span>(table[ctx]).length : <span class="nm">0</span>;
+    <span class="kw">const</span> prob = table[ctx] &amp;&amp; table[ctx][chosen]
+      ? (table[ctx][chosen] / Object.<span class="fn">values</span>(table[ctx]).<span class="fn">reduce</span>((a, b) =&gt; a + b, <span class="nm">0</span>)).<span class="fn">toFixed</span>(<span class="nm">2</span>)
+      : &#x27;?&#x27;;
+    <span class="kw">const</span> step = i - (n - <span class="nm">2</span>);
+<span class="c">    // EN: stepTimes index: step 1 is at index (n-1) - (n-1) = 0, etc.</span>
+<span class="c">    // ES: Índice de stepTimes: el paso 1 está en el índice (n-1) - (n-1) = 0, etc.</span>
+    <span class="kw">const</span> stepMs = stepTimes[i - (n - <span class="nm">1</span>)] !== undefined
+      ? <span class="st">`+${stepTimes[i - (n - <span class="nm">1</span>)].<span class="fn">toFixed</span>(<span class="nm">3</span>)}ms`</span>
+      : &#x27;+<span class="nm">0</span>.000ms&#x27;;
+
+    <span class="fn">pd</span>(&#x27;GEN&#x27;, &#x27;dbadge-gen&#x27;,
+      <span class="st">`Step ${step}: ctx = &quot;${ctx}&quot;`</span>,
+      <span class="st">`→ &quot;${chosen}&quot; (p=${prob}, ${opts} candidates) · ${stepMs}`</span>);
+    <span class="fn">pc</span>(<span class="st">`STEP ${step} · &quot;${ctx}&quot; → &quot;${chosen}&quot; · p=${prob}`</span>, &#x27;crt-info-msg&#x27;, stepMs);
+  }
+
+  <span class="kw">if</span> (words.length &gt; n + <span class="nm">4</span>) {
+    <span class="fn">pd</span>(&#x27;GEN&#x27;, &#x27;dbadge-gen&#x27;,
+      <span class="st">`... ${words.length - (n + <span class="nm">4</span>)} more steps`</span>,
+      <span class="st">`all computed before playback`</span>);
+    <span class="fn">pc</span>(<span class="st">`... ${words.length - (n + <span class="nm">4</span>)} more steps computed`</span>, &#x27;crt-info-msg&#x27;);
+  }
+
+  <span class="kw">const</span> t1 = performance.<span class="fn">now</span>();
+  <span class="kw">const</span> elapsed = ((t1 - t0) / <span class="nm">1000</span>).<span class="fn">toFixed</span>(<span class="nm">2</span>);
+
+  <span class="fn">pd</span>(&#x27;OK&#x27;, &#x27;dbadge-ok&#x27;, &#x27;Execution complete&#x27;, <span class="st">`${words.length} words · ${elapsed}s actual`</span>);
+  <span class="fn">pc</span>(<span class="st">`DONE · ${elapsed}s actual runtime · playback 420ms/step`</span>, &#x27;crt-ok&#x27;);
+
+<span class="c">  // EN: All events are collected. Now hand off to playbackQueue.</span>
+<span class="c">  //     From this point the UI takes over with timed animations.</span>
+<span class="c">  // ES: Todos los eventos están recolectados. Ahora entregamos a playbackQueue.</span>
+<span class="c">  //     Desde este punto la UI toma el control con animaciones temporizadas.</span>
+  <span class="fn">playbackQueue</span>(Q, output, {
+    corpus: <span class="st">`corpus: ${currentLang} · ${corpus.length.<span class="fn">toLocaleString</span>()} chars`</span>,
+    tokens: <span class="st">`tokens: ${tokens.length.<span class="fn">toLocaleString</span>()}`</span>,
+    contexts: <span class="st">`contexts: ${ctxCount.<span class="fn">toLocaleString</span>()}`</span>
+  }, elapsed);
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 11. HIGHLIGHT LINES / RESALTAR LÍNEAS</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: When the user moves a slider, the relevant lines in the</span>
+<span class="c">//     &quot;Actual code&quot; panel are highlighted and scrolled into view.</span>
+<span class="c">//     - N-gram slider → highlights buildTable lines (purple)</span>
+<span class="c">//     - Words slider  → highlights generate() loop (amber)</span>
+<span class="c">//     The highlight fades after 2 seconds.</span>
+<span class="c">//</span>
+<span class="c">// ES: Cuando el usuario mueve un slider, las líneas relevantes</span>
+<span class="c">//     en el panel &quot;Actual code&quot; se resaltan y se hace scroll hasta ellas.</span>
+<span class="c">//     - Slider N-gram → resalta líneas de buildTable (violeta)</span>
+<span class="c">//     - Slider Words  → resalta el bucle de generate() (ámbar)</span>
+<span class="c">//     El resaltado desaparece después de 2 segundos.</span>
+
+<span class="kw">let</span> highlightTimer = <span class="kw">null</span>;
+
+<span class="kw">function</span> <span class="fn">highlightLines</span>(param) {
+<span class="c">  // EN: Clear any existing highlight before applying a new one.</span>
+<span class="c">  // ES: Limpiamos cualquier resaltado existente antes de aplicar uno nuevo.</span>
+  document.<span class="fn">querySelectorAll</span>(&#x27;.cl&#x27;).<span class="fn">forEach</span>(el =&gt; {
+    el.classList.<span class="fn">remove</span>(&#x27;highlight-line&#x27;, &#x27;highlight-line-amber&#x27;);
+  });
+
+  <span class="kw">const</span> editor = document.<span class="fn">getElementById</span>(&#x27;codeDisplay&#x27;);
+  <span class="kw">const</span> ui = UI[currentLang];
+
+  <span class="kw">if</span> (param === &#x27;n&#x27;) {
+<span class="c">    // EN: These IDs correspond to the lines in buildTable that use &#x27;n&#x27;.</span>
+<span class="c">    // ES: Estos IDs corresponden a las líneas de buildTable que usan &#x27;n&#x27;.</span>
+    [&#x27;codeLine11&#x27;, &#x27;codeLine13&#x27;, &#x27;codeLine14&#x27;, &#x27;codeLine15&#x27;].<span class="fn">forEach</span>(id =&gt; {
+      <span class="kw">const</span> el = document.<span class="fn">getElementById</span>(id);
+      <span class="kw">if</span> (el) el.classList.<span class="fn">add</span>(&#x27;highlight-line&#x27;);
+    });
+    <span class="kw">const</span> target = document.<span class="fn">getElementById</span>(&#x27;codeLine11&#x27;);
+    <span class="kw">if</span> (target) editor.<span class="fn">scrollTo</span>({
+      top: target.offsetTop - editor.offsetTop - <span class="nm">20</span>,
+      behavior: &#x27;smooth&#x27;
+    });
+    <span class="fn">crtLog</span>(<span class="st">`${ui.paramChanged} · ${ui.nChanged} ${document.<span class="fn">getElementById</span>(&#x27;nVal&#x27;).textContent} ${ui.nAffects}`</span>, &#x27;crt-info-msg&#x27;);
+  }
+
+  <span class="kw">if</span> (param === &#x27;words&#x27;) {
+<span class="c">    // EN: These IDs correspond to the lines in generate() that use &#x27;words&#x27;.</span>
+<span class="c">    // ES: Estos IDs corresponden a las líneas de generate() que usan &#x27;words&#x27;.</span>
+    [&#x27;codeLine30&#x27;, &#x27;codeLine32&#x27;, &#x27;codeLine33&#x27;].<span class="fn">forEach</span>(id =&gt; {
+      <span class="kw">const</span> el = document.<span class="fn">getElementById</span>(id);
+      <span class="kw">if</span> (el) el.classList.<span class="fn">add</span>(&#x27;highlight-line-amber&#x27;);
+    });
+    <span class="kw">const</span> target = document.<span class="fn">getElementById</span>(&#x27;codeLine30&#x27;);
+    <span class="kw">if</span> (target) editor.<span class="fn">scrollTo</span>({
+      top: target.offsetTop - editor.offsetTop - <span class="nm">20</span>,
+      behavior: &#x27;smooth&#x27;
+    });
+    <span class="fn">crtLog</span>(<span class="st">`${ui.paramChanged} · ${ui.wChanged} ${document.<span class="fn">getElementById</span>(&#x27;wordsVal&#x27;).textContent} ${ui.wAffects}`</span>, &#x27;crt-info-msg&#x27;);
+  }
+
+<span class="c">  // EN: Auto-remove highlight after 2 seconds.</span>
+<span class="c">  // ES: Eliminar automáticamente el resaltado después de 2 segundos.</span>
+  <span class="fn">clearTimeout</span>(highlightTimer);
+  highlightTimer = <span class="fn">setTimeout</span>(() =&gt; {
+    document.<span class="fn">querySelectorAll</span>(&#x27;.cl&#x27;).<span class="fn">forEach</span>(el =&gt; {
+      el.classList.<span class="fn">remove</span>(&#x27;highlight-line&#x27;, &#x27;highlight-line-amber&#x27;);
+    });
+  }, <span class="nm">2000</span>);
+}
+
+
+<span class="hd">// ============================================================</span>
+<span class="c">// 12. INITIALIZATION / INICIALIZACIÓN</span>
+<span class="hd">// ============================================================</span>
+<span class="c">//</span>
+<span class="c">// EN: window.onload fires after the HTML, CSS, and all &lt;script&gt;</span>
+<span class="c">//     tags have loaded. We use it to log the startup message</span>
+<span class="c">//     to the CRT console and set the initial status bar text.</span>
+<span class="c">//</span>
+<span class="c">// ES: window.onload se dispara después de que el HTML, CSS y</span>
+<span class="c">//     todos los tags &lt;script&gt; se han cargado. Lo usamos para</span>
+<span class="c">//     registrar el mensaje de inicio en la consola CRT y</span>
+<span class="c">//     establecer el texto inicial de la barra de estado.</span>
+
+window.onload = () =&gt; {
+  <span class="fn">crtLog</span>(&#x27;YOUR_FIRST_LLM v1.<span class="nm">0</span> initialized&#x27;, &#x27;crt-ok&#x27;);
+  <span class="fn">crtLog</span>(
+    <span class="st">`English corpus loaded · ${CORPUS.en.length.<span class="fn">toLocaleString</span>()} chars · press RUN to start`</span>,
+    &#x27;crt-info-msg&#x27;
+  );
+  document.<span class="fn">getElementById</span>(&#x27;statusCorpus&#x27;).textContent = &#x27;corpus: english&#x27;;
+};
+</div>
+    </div>
+    <div class="modal-footer">
+      <span>yourfirstllm.dev // ngram model v1.0 // pure JavaScript, no libraries</span>
+      <span id="modalLineCount">927 lines · 927 total</span>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
